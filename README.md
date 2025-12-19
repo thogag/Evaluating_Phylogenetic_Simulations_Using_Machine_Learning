@@ -1,0 +1,2 @@
+# Assessing-the-Realism-of-Phylogenetic-Simulation-Methods-through-Machine-Learning
+ApprentiPhylo is a phylogenetic simulation and analysis pipeline that generates realistic sequence alignments from empirical data, filters simulations using iterative machine learning classification, and evaluates phylogenetic structure using tree-based metrics such as MPD, all integrated into an interactive dashboard for exploration and validation
