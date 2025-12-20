@@ -21,7 +21,7 @@ classify:
   sim-align: results/simulations
   output: results/classification
   config: config/config_template.json
-  tools: backup/
+  tools: simulations-classifiers/
   two-iterations: true
   threshold: 0.5
   report-output: results/classification/final_report.pdf

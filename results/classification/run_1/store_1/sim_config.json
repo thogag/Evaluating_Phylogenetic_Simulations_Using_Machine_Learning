@@ -1,0 +1,6 @@
+{
+    "config": "config/bpp/aa/WAG_frequencies.bpp",
+    "tree": "data/prot_mammals/trees",
+    "alphabet": "aa",
+    "ext_rate": 0.3
+}

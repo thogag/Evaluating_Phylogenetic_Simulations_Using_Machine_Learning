@@ -59,7 +59,7 @@ def run_classification(realali, simali, output, config, tools, two_iterations=Fa
         json.dump(data, f, indent=4)
 
     # Déterminer la commande
-    pipeline_script = tools / "simulations-classifiers" / "src" / "classifiers" / "pipeline.py"
+    pipeline_script = tools / "src" / "classifiers" / "pipeline.py"
 
     if not pipeline_script.exists():
         raise FileNotFoundError(f"Pipeline script not found: {pipeline_script}")
@@ -77,6 +77,6 @@ def run_classification(realali, simali, output, config, tools, two_iterations=Fa
         command.append("--two-iterations")
 
     print("\nLaunching classification pipeline…")
-    print(f"→ script: {pipeline_script}")
-    print(f"→ mode: {'TWO-ITERATIONS' if two_iterations else 'RUN1 ONLY'}")
+    print(f"-> script: {pipeline_script}")
+    print(f"-> mode: {'TWO-ITERATIONS' if two_iterations else 'RUN1 ONLY'}")
     subprocess.run(command, check=True)
