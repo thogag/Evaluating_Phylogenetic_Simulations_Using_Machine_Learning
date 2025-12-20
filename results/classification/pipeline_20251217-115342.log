@@ -1,0 +1,57 @@
+2025-12-17 11:53:42   Pipeline initialized at 20251217-115342
+2025-12-17 11:53:42   Device   : cpu
+2025-12-17 11:53:42   Real data: results/preprocessed/clean_data
+2025-12-17 11:53:42   Sim data : results/simulations
+2025-12-17 11:53:42   Output   : results/classification
+2025-12-17 11:53:42   Loaded sim_config_2 for generating new simulations between run1 and run2
+2025-12-17 11:53:42   === RUN 1 START ===
+2025-12-17 11:53:42   ────────────────────────────────────────────
+ RUN 1 — TRAINING (4 classifiers)
+────────────────────────────────────────────
+2025-12-17 11:53:42   [RUN] Training LogisticRegressionClassifier
+2025-12-17 11:53:43   [RUN] Finished training LogisticRegressionClassifier
+2025-12-17 11:53:43   [RUN] Training DenseMsaClassifier
+2025-12-17 11:53:43   [RUN] Applied collate_x_y patch to DenseMsaClassifier (with train/val split)
+2025-12-17 11:53:53   [RUN] Finished training DenseMsaClassifier
+2025-12-17 11:53:53   [RUN] Training DenseSiteClassifier
+2025-12-17 11:53:54   [RUN] Applied collate_x_y patch to DenseSiteClassifier (with train/val split)
+2025-12-17 11:54:28   [RUN] Finished training DenseSiteClassifier
+2025-12-17 11:54:28   [RUN] Training AACnnClassifier
+2025-12-17 11:54:29   [RUN] Applied collate_x_y patch to AACnnClassifier (with train/val split)
+2025-12-17 12:05:26   [RUN] Finished training AACnnClassifier
+2025-12-17 12:05:26   ────────────────────────────────────────────
+ RUN 1 — PREDICTIONS
+────────────────────────────────────────────
+2025-12-17 12:05:26   [RUN] Skipping LogisticRegressionClassifier: no best_model.pt
+2025-12-17 12:05:26   [RUN] Skipping DenseMsaClassifier (prediction not supported)
+2025-12-17 12:05:26   [RUN] Skipping DenseSiteClassifier (prediction not supported)
+2025-12-17 12:05:26   [RUN] Predicting AACnnClassifier…
+2025-12-17 12:05:26   Tokenizing real alignments...
+2025-12-17 12:05:27   Removing sequences with ambiguous tokens...
+2025-12-17 12:05:27   0/11037 sequences have been removed from 0/861 alignements due to ambiguous sites.
+2025-12-17 12:05:27   Tokenizing simulated alignments...
+2025-12-17 12:05:27   Removing sequences with ambiguous tokens...
+2025-12-17 12:05:27   0/11037 sequences have been removed from 0/861 alignements due to ambiguous sites.
+2025-12-17 12:05:27   Checking alignments...
+2025-12-17 12:05:27   861 renamed keys in simulated aligns.
+2025-12-17 12:05:27   Creating labels...
+2025-12-17 12:05:27   Merging aligns and labels...
+2025-12-17 12:05:27   Total number of alignments: 1722
+2025-12-17 12:05:28   [RUN 1] ROC data exported for AACnnClassifier → results/classification/run_1/roc_data/AACnnClassifier_roc.csv
+2025-12-17 12:05:28   ROC AUC (corrected): 0.8776
+2025-12-17 12:05:28   Optimal threshold (Youden's J): 0.4838
+2025-12-17 12:05:28     At threshold: TPR=0.9315, FPR=0.2822, J=0.6492
+2025-12-17 12:05:28   [RUN 1] AACnnClassifier: optimal threshold = 0.4838 (from ROC - Youden's J)
+2025-12-17 12:05:28   [RUN 1] Selected 243 sims (28.22%)
+2025-12-17 12:05:28   [RUN 1] 243 sims flagged REAL
+2025-12-17 12:05:28   === SELECTING BEST MODEL FROM RUN 1 ===
+2025-12-17 12:05:28   No model checkpoint found for LogisticRegressionClassifier at epoch 8
+2025-12-17 12:05:28   [BEST MODEL] DenseMsaClassifier: using best_model.pt (epoch 3)
+2025-12-17 12:05:28   [BEST MODEL] DenseSiteClassifier: using best_model.pt (epoch 2)
+2025-12-17 12:05:28   [BEST MODEL] AACnnClassifier: using best_model.pt (epoch 319)
+2025-12-17 12:05:28   [BEST MODEL] Selected AACnnClassifier as best overall model (F1=0.7692, val_loss=0.5740)
+2025-12-17 12:05:28   === GENERATING NEW SIMULATIONS FOR RUN2 ===
+2025-12-17 12:05:28   [NEW SIMS] Generating 618 new simulations to balance dataset (Real: 861, Selected from Run1: 243, Needed: 618)
+2025-12-17 12:05:28   [NEW SIMS] Generating 2472 simulations (will filter to get exactly 618)
+2025-12-17 12:05:52   [NEW SIMS] Generated 861 simulation files
+2025-12-17 12:05:52   [NEW SIMS] Filtering new simulations using best model from Run1...

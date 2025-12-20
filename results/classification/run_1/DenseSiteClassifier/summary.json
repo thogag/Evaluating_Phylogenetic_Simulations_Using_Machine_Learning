@@ -1,1 +1,1 @@
-{"n_params": 5153665, "best_epoch": 2, "training_time": 29, "val_loss": 0.6766621345697448, "val_acc": 0.5639534592628479, "f1_score": 0.5161290168762207}
+{"n_params": 5153665, "best_epoch": 2, "training_time": 34, "val_loss": 0.6925351786059003, "val_acc": 0.5348837375640869, "f1_score": 0.5}
