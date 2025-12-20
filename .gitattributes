@@ -1,0 +1,5 @@
+# Ignore generated HTML / dashboards for language stats
+*.html linguist-generated
+assets/** linguist-generated
+reports/** linguist-generated
+dashboard/** linguist-generated
