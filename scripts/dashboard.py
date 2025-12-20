@@ -1,5 +1,5 @@
-# scripts/dashboard2.py
-# Dash dashboard complet avec callbacks et auto-refresh.
+# scripts/dashboard.py
+# Dash dashboard complet with callbacks and auto-refresh.
 import io
 import base64
 import hashlib
@@ -24,7 +24,7 @@ from sklearn.metrics import roc_curve, auc
 
 
 
-# Importer polars seulement si disponible
+# Import polars only if available
 try:
     import polars as pl
     HAS_POLARS = True
@@ -42,16 +42,15 @@ except Exception:
     HAS_PHYLO = False
 
 # Using only matplotlib with Bio.Phylo for tree visualization
-
 REFRESH_INTERVAL_MS = 600000  # auto-refresh every 10 minutes
 
 
-COLOR_REAL = "#2E86AB"      # bleu
-COLOR_SIM = "#A23B72"       # violet/rouge
+COLOR_REAL = "#2E86AB"      # blue
+COLOR_SIM = "#A23B72"       # red
 
 
 def md5sum_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
-    """Calcule le MD5 d'un fichier (streaming, sans tout charger en RAM)."""
+    """Calculate the MD5 of a file (streaming, without loading everything in RAM)."""
     h = hashlib.md5()
     with open(path, "rb") as f:
         while True:
@@ -64,8 +63,8 @@ def md5sum_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
 
 def build_md5_map(directory: Path) -> dict[str, str]:
     """
-    Construit un mapping {filename -> md5} pour tous les .fasta d'un dossier.
-    Retourne {} si le dossier n'existe pas.
+    Builds a mapping {filename -> md5} for all the . files of a folder.
+    Returns {} if the folder does not exist.
     """
     if not directory.exists():
         return {}
@@ -74,7 +73,7 @@ def build_md5_map(directory: Path) -> dict[str, str]:
         try:
             md5_map[f.name] = md5sum_file(f)
         except Exception:
-            # Ne pas casser le dashboard si un fichier est illisible
+            # Do not break the dashboard if a file is unreadable
             md5_map[f.name] = "ERROR"
     return md5_map
 
@@ -96,15 +95,15 @@ def safe_read_csv(path):
 
 
 def load_roc_data(classifier, run_number):
-    """Charge les données ROC depuis les fichiers CSV ou calcule à partir de best_preds.parquet"""
+    """Load ROC data from CSV files or calculate from best_preds.parquet"""
     base_dir = results_path() / "classification"
     roc_file = base_dir / f"run_{run_number}" / "roc_data" / f"{classifier}_roc.csv"
     
-    # D'abord essayer de charger depuis le CSV
+    # First try to load from the CSV
     if roc_file.exists():
         return pd.read_csv(roc_file)
     
-    # Sinon, essayer de calculer depuis best_preds.parquet
+    # Otherwise, try to calculate from best_preds.parquet
     preds_file = base_dir / f"run_{run_number}" / classifier / "best_preds.parquet"
     if not preds_file.exists():
         return None
@@ -112,7 +111,7 @@ def load_roc_data(classifier, run_number):
     try:
         preds_df = pd.read_parquet(preds_file)
         
-        # Identifier les colonnes nécessaires
+        # Identify the necessary columns
         prob_col = None
         label_col = None
         
@@ -129,18 +128,18 @@ def load_roc_data(classifier, run_number):
         if not prob_col or not label_col:
             return None
         
-        # Calculer la courbe ROC
+        # Calculate the ROC curve
         y_true = preds_df[label_col].values
         y_score = preds_df[prob_col].values
         
-        # Vérifier qu'on a les deux classes
+        # Check that we have both classes
         unique_labels = np.unique(y_true)
         if len(unique_labels) < 2:
             return None
         
         fpr, tpr, thresholds = roc_curve(y_true, y_score, pos_label=1)
         
-        # Créer le DataFrame
+        # Create the DataFrame
         roc_df = pd.DataFrame({
             "fpr": fpr,
             "tpr": tpr,
@@ -149,12 +148,12 @@ def load_roc_data(classifier, run_number):
         
         return roc_df
     except Exception as e:
-        print(f"Erreur lors du calcul de ROC pour {classifier} run_{run_number}: {e}")
+        print(f"Error while calculating ROC for {classifier} run_{run_number}: {e}")
         return None
 
 
 def load_train_history(classifier, run_number):
-    """Charge l'historique d'entraînement"""
+    """Load the training history parquet file for a given classifier and run number"""
     base_dir = results_path() / "classification"
     history_file = base_dir / f"run_{run_number}" / classifier / "train_history.parquet"
     
@@ -164,7 +163,7 @@ def load_train_history(classifier, run_number):
 
 
 def get_best_classifier():
-    """Détermine le meilleur classificateur basé sur le F1 score de run_1"""
+    """Determines the best classifier based on the F1 score of run_1"""
     base_dir = results_path() / "classification"
     classifiers = ["AACnnClassifier", "DenseMsaClassifier", "DenseSiteClassifier", "LogisticRegressionClassifier"]
     
@@ -186,7 +185,7 @@ def get_best_classifier():
 
 
 def get_alignment_length(fasta_path):
-    """Lit un fichier FASTA et retourne la longueur de l'alignement"""
+    """Reads a FASTA file and returns the length of the alignment and number of sequences"""
     try:
         with open(fasta_path, 'r') as f:
             lines = f.readlines()
@@ -204,14 +203,14 @@ def get_alignment_length(fasta_path):
                 sequences.append(current_seq)
             
             if sequences:
-                return len(sequences[0]), len(sequences)  # longueur alignement, nombre de séquences
+                return len(sequences[0]), len(sequences)  # length alignment, number of sequences
     except:
         pass
     return None, None
 
 
 def get_best_predictions_run2():
-    """Charge et enrichit les meilleures prédictions du RUN 2 avec infos RUN 1 et longueurs"""
+    """Loads and enriches the best predictions of RUN 2 with RUN 1 information and lengths"""
     base_dir = results_path() / "classification"
     dashboard_ds = base_dir / "run_2" / "dashboard_dataset.parquet"
     preds_run2_file = base_dir / "run_2" / "preds_run2.parquet"
@@ -234,68 +233,68 @@ def get_best_predictions_run2():
                 df = df.sort_values("prob_real_run2", ascending=False)
             return df
         except Exception as e:
-            print(f"Erreur lors du chargement de dashboard_dataset.parquet: {e}")
+            print(f"Error while loading dashboard_dataset.parquet: {e}")
 
     if not preds_run2_file.exists():
         return None
     
     try:
-        # Charger les prédictions RUN 2
+        # Load the RUN 2 predictions
         if HAS_POLARS:
             df_run2 = pl.read_parquet(preds_run2_file)
             
             if "prob_real" not in df_run2.columns:
                 return None
             
-            # Si filename n'existe pas ou contient des valeurs incorrectes, essayer de le reconstruire
+            # If filename does not exist or contains incorrect values, try to rebuild it
             need_rebuild = False
             if "filename" not in df_run2.columns:
                 need_rebuild = True
             else:
-                # Vérifier si les noms de fichiers sont tous identiques ou invalides (ex: tous "0")
+                # Check if the file names are all identical or invalid (ex: all "0")
                 unique_filenames = df_run2["filename"].unique().to_list()
                 if len(unique_filenames) == 1 and (unique_filenames[0] in ["0", "1", ""] or not str(unique_filenames[0]).endswith(".fasta")):
                     need_rebuild = True
             
             if need_rebuild:
-                # Essayer de trouver les fichiers de simulation pour reconstruire les noms
+                # Try to find the simulation files to reconstruct the names
                 run2_sim_dir = base_dir / "run_2_sim"
                 if run2_sim_dir.exists():
                     sim_files = sorted([f.name for f in run2_sim_dir.glob("*.fasta")])
                     if len(sim_files) == len(df_run2):
-                        # Si le nombre correspond, utiliser les noms de fichiers
+                        # If the number matches, use the file names
                         df_run2 = df_run2.with_columns([
                             pl.Series("filename", sim_files)
                         ])
                     else:
-                        # Sinon, créer des noms génériques
+                        # Otherwise, create generic names
                         df_run2 = df_run2.with_columns([
                             pl.Series("filename", [f"sim_{i}.fasta" for i in range(len(df_run2))])
                         ])
                 else:
-                    # Créer des noms génériques si le dossier n'existe pas
+                    # Create generic names if the folder does not exist
                     df_run2 = df_run2.with_columns([
                         pl.Series("filename", [f"sim_{i}.fasta" for i in range(len(df_run2))])
                     ])
             
-            # Charger aussi les prédictions RUN 1 si elles existent
+            # Load the RUN 1 predictions if they exist
             df_run1 = None
             if preds_run1_file.exists():
                 df_run1 = pl.read_parquet(preds_run1_file)
-                # Renommer les colonnes pour éviter les conflits
+                # Rename columns to avoid conflicts
                 if "prob_real" in df_run1.columns:
                     df_run1 = df_run1.rename({"prob_real": "prob_real_run1"})
                 if "pred_class" in df_run1.columns:
                     df_run1 = df_run1.rename({"pred_class": "pred_class_run1"})
             
-            # Filtrer uniquement les simulations de RUN 2
+            # Filter only the simulations of RUN 2
             if not run2_sim_dir.exists():
                 return None
             
             sim_files = {f.name for f in run2_sim_dir.glob("*.fasta")}
             df_filtered = df_run2.filter(pl.col("filename").is_in(list(sim_files)))
             
-            # Fusionner avec RUN 1 si disponible
+            # Merge with RUN 1 if available
             if df_run1 is not None:
                 df_filtered = df_filtered.join(
                     df_run1.select(["filename", "prob_real_run1", "pred_class_run1"]),
@@ -303,7 +302,7 @@ def get_best_predictions_run2():
                     how="left"
                 )
             
-            # Convertir en pandas pour ajouter les longueurs
+            # Convert to pandas to add lengths
             df_pandas = df_filtered.to_pandas()
         else:
             # Fallback pandas
@@ -312,45 +311,45 @@ def get_best_predictions_run2():
             if "prob_real" not in df_run2.columns:
                 return None
             
-            # Si filename n'existe pas ou contient des valeurs incorrectes, essayer de le reconstruire
+            # If filename does not exist or contains incorrect values, try to rebuild it
             need_rebuild = False
             if "filename" not in df_run2.columns:
                 need_rebuild = True
             else:
-                # Vérifier si les noms de fichiers sont tous identiques ou invalides (ex: tous "0")
+                # Check if the file names are all identical or invalid (ex: all "0")
                 unique_filenames = df_run2["filename"].unique()
                 if len(unique_filenames) == 1 and (unique_filenames[0] in ["0", "1", ""] or not str(unique_filenames[0]).endswith(".fasta")):
                     need_rebuild = True
             
             if need_rebuild:
-                # Essayer de trouver les fichiers de simulation pour reconstruire les noms
+                # Try to find the simulation files to reconstruct the names
                 run2_sim_dir = base_dir / "run_2_sim"
                 if run2_sim_dir.exists():
                     sim_files = sorted([f.name for f in run2_sim_dir.glob("*.fasta")])
                     if len(sim_files) == len(df_run2):
-                        # Si le nombre correspond, utiliser les noms de fichiers
+                        # If the number matches, use the file names
                         df_run2["filename"] = sim_files
                     else:
-                        # Sinon, créer des noms génériques
+                        # Otherwise, create generic names
                         df_run2["filename"] = [f"sim_{i}.fasta" for i in range(len(df_run2))]
                 else:
-                    # Créer des noms génériques si le dossier n'existe pas
+                    # Create generic names if the folder does not exist
                     df_run2["filename"] = [f"sim_{i}.fasta" for i in range(len(df_run2))]
             
-            # Charger RUN 1
+            # Load RUN 1
             df_run1 = None
             if preds_run1_file.exists():
                 df_run1 = pd.read_parquet(preds_run1_file)
                 df_run1 = df_run1.rename(columns={"prob_real": "prob_real_run1", "pred_class": "pred_class_run1"})
             
-            # Filtrer simulations
+            # Filter simulations of RUN 2
             if not run2_sim_dir.exists():
                 return None
             
             sim_files = {f.name for f in run2_sim_dir.glob("*.fasta")}
             df_pandas = df_run2[df_run2["filename"].isin(sim_files)]
             
-            # Fusionner avec RUN 1
+            # Merge with RUN 1 if available
             if df_run1 is not None:
                 df_pandas = df_pandas.merge(
                     df_run1[["filename", "prob_real_run1", "pred_class_run1"]],
@@ -358,7 +357,7 @@ def get_best_predictions_run2():
                     how="left"
                 )
         
-        # Ajouter les longueurs d'alignement
+        # Add the alignment lengths
         alignment_lengths = []
         num_sequences = []
         md5s = []
@@ -371,9 +370,11 @@ def get_best_predictions_run2():
             length, n_seqs = get_alignment_length(file_path)
             alignment_lengths.append(length if length is not None else "N/A")
             num_sequences.append(n_seqs if n_seqs is not None else "N/A")
-            # MD5: d'abord tenter dans run_2_sim, sinon run_2_real
+
+            # MD5: first try in run_2_sim, otherwise run_2_real
             md5s.append(md5_map_sim.get(filename) or md5_map_real.get(filename) or "N/A")
-            # Path: d'abord tenter run_2_sim, sinon run_2_real
+
+            # Path: first try run_2_sim, otherwise run_2_real
             if (run2_sim_dir / filename).exists():
                 paths.append(str((run2_sim_dir / filename).resolve()))
             elif (run2_real_dir / filename).exists():
@@ -386,55 +387,55 @@ def get_best_predictions_run2():
         df_pandas["md5"] = md5s
         df_pandas["path"] = paths
         
-        # Renommer les colonnes pour plus de clarté
+        # Rename the columns for clarity
         rename_dict = {
             "prob_real": "prob_real_run2",
             "pred_class": "pred_class_run2"
         }
         df_pandas = df_pandas.rename(columns=rename_dict)
         
-        # Réorganiser les colonnes dans un ordre logique
+        # Rearrange the columns in a logical order
         cols_order = ["filename"]
         
-        # Ajouter les colonnes de RUN 1 si elles existent
+        # Add the columns of RUN 1 if they exist
         if "prob_real_run1" in df_pandas.columns:
             cols_order.append("prob_real_run1")
         if "pred_class_run1" in df_pandas.columns:
             cols_order.append("pred_class_run1")
         
-        # Ajouter les colonnes de RUN 2
+        # Add the columns of RUN 2
         if "prob_real_run2" in df_pandas.columns:
             cols_order.append("prob_real_run2")
         if "pred_class_run2" in df_pandas.columns:
             cols_order.append("pred_class_run2")
         
-        # Ajouter les infos d'alignement
+        # Add alignment info
         cols_order.extend(["alignment_length", "num_sequences", "md5", "path"])
         
-        # Ajouter les autres colonnes restantes
+        # Add the other remaining columns
         for col in df_pandas.columns:
             if col not in cols_order:
                 cols_order.append(col)
         
         df_pandas = df_pandas[cols_order]
         
-        # Trier par prob_real_run2 décroissant
+        # Sort by prob_real_run2 descending
         df_sorted = df_pandas.sort_values("prob_real_run2", ascending=False)
         
         return df_sorted
         
     except Exception as e:
-        print(f"Erreur lors du chargement des prédictions enrichies: {e}")
+        print(f"Error while loading enriched predictions: {e}")
         import traceback
         traceback.print_exc()
         return None
 
 
 def create_run1_run2_scatter_plot(base_dir):
-    """Crée un scatter plot comparant les scores Run1 vs Run2 avec couleurs pour réel/simulé
-    et indique quelles séquences ont été gardées vs filtrées selon les seuils de Youden"""
+    """Create a scatter plot comparing the Run1 vs Run2 scores with colors for real/simulated
+    and indicates which sequences were kept vs filtered according to the Youden thresholds"""
     try:
-        # Si un dataset dashboard "clean" existe, l'utiliser directement
+        # If a 'clean' dataset dashboard exists, it should be used directly
         dashboard_ds = base_dir / "run_2" / "dashboard_dataset.parquet"
         if dashboard_ds.exists():
             try:
@@ -443,30 +444,30 @@ def create_run1_run2_scatter_plot(base_dir):
                 else:
                     df = pd.read_parquet(dashboard_ds)
 
-                # Scatter: comparer scores run1 vs run2, colorer par vrai label (réel/simulé),
-                # afficher seuils Youden et passer l'échelle en % (0-100).
+                # Scatter: compare run1 vs run2 scores, color by real label (real/simulated),
+                # display Youden thresholds and pass the scale in % (0-100).
                 required = {"prob_real_run1", "prob_real_run2"}
                 if required.issubset(set(df.columns)):
-                    # Scatter: montrer où se situent les RÉELS et les SIMULÉS.
-                    # Le passage des seuils est encodé par les symboles (status) pour les simulés.
+                    # Scatter: show where the REAL and SIMULATED are located.
+                    # The passage of thresholds is encoded by symbols (status) for simulated ones.
 
                     df["label_text"] = df.get("label_text", "Inconnu")
                     valid = {"Réel", "Simulé", "Inconnu"}
                     df["label_text"] = df["label_text"].apply(lambda x: x if x in valid else "Inconnu")
 
-                    # Affichage "passé" lisible: utiliser status si présent
+                    # Readable "past" display: use status if present
                     if "status" in df.columns:
-                        color_col = "label_text"  # couleur simple Réel vs Simulé
-                        symbol_col = "status"     # symbole encode passé R1/R2
+                        color_col = "label_text"  # simple Real vs Simulated color
+                        symbol_col = "status"     # past encoded symbol R1/R2
                     else:
                         color_col = "label_text"
                         symbol_col = None
 
-                    # Convertir en pourcentage pour l'affichage
+                    # Convert to percentage for display
                     df["x_pct"] = df["prob_real_run1"] * 100.0
                     df["y_pct"] = df["prob_real_run2"] * 100.0
 
-                    # Symbol map (si status existe)
+                    # Symbol map (if status exists)
                     symbol_map = None
                     if symbol_col == "status":
                         symbol_map = {
@@ -490,16 +491,16 @@ def create_run1_run2_scatter_plot(base_dir):
                             "x_pct": "Score Run1 (%)",
                             "y_pct": "Score Run2 (%)",
                             "label_text": "Type",
-                            "status": "Passage seuils",
+                            "status": "crossing thresholds",
                         },
-                        title="Comparaison des scores Run1 vs Run2 (Meilleur classifieur) — Réel vs Simulé | lignes: Youden",
+                        title="Comparison of scores Run1 vs Run2 (Best classifier) - Real vs Simulated | lines: Youden thresholds",
                     )
 
                     # Axes 0-100%
                     fig.update_xaxes(range=[0, 100], ticksuffix="%", title="Score Run1 (%)")
                     fig.update_yaxes(range=[0, 100], ticksuffix="%", title="Score Run2 (%)")
 
-                    # Lignes de seuil Youden (si disponibles)
+                    # Youden threshold lines (if available)
                     if "youden_run1" in df.columns and df["youden_run1"].notna().any():
                         y1 = float(df["youden_run1"].dropna().iloc[0]) * 100.0
                         fig.add_vline(x=y1, line_dash="dot", line_color="orange", annotation_text=f"Youden R1: {y1:.1f}%", annotation_position="top")
@@ -510,16 +511,16 @@ def create_run1_run2_scatter_plot(base_dir):
                     fig.update_layout(template="plotly_white", height=650, hovermode="closest")
                     return fig
             except Exception as e:
-                print(f"Erreur lors du chargement de dashboard_dataset.parquet pour scatter: {e}")
+                print(f"Error loading dashboard_dataset.parquet for scatter: {e}")
 
-        # Charger les prédictions Run1 et Run2
+        # Load the predictions Run1 and Run2
         preds_run1_file = base_dir / "run_1" / "preds_run1.parquet"
         preds_run2_file = base_dir / "run_2" / "preds_run2.parquet"
         
         if not preds_run1_file.exists() or not preds_run2_file.exists():
             return None
         
-        # Récupérer les seuils de Youden depuis les logs
+        # Retrieve the Youden thresholds from the logs
         run_stats = get_run_statistics()
         threshold_run1 = None
         threshold_run2 = None
@@ -532,38 +533,38 @@ def create_run1_run2_scatter_plot(base_dir):
         except (ValueError, TypeError):
             pass
         
-        # Charger les données
+        # load dataframes
         if HAS_POLARS:
             df_run1 = pl.read_parquet(preds_run1_file)
             df_run2 = pl.read_parquet(preds_run2_file)
             
-            # Convertir en pandas pour Plotly
+            # Convert to pandas for Plotly
             df_run1_pd = df_run1.to_pandas()
             df_run2_pd = df_run2.to_pandas()
         else:
             df_run1_pd = pd.read_parquet(preds_run1_file)
             df_run2_pd = pd.read_parquet(preds_run2_file)
         
-        # Identifier les colonnes de probabilité
+        # Identify the probability columns
         prob_col_run1 = "prob_real" if "prob_real" in df_run1_pd.columns else None
         prob_col_run2 = "prob_real" if "prob_real" in df_run2_pd.columns else None
         
         if not prob_col_run1 or not prob_col_run2:
             return None
         
-        # Identifier les colonnes de label (réel/simulé)
+        # Identify the label columns (real/simulated)
         label_col = None
         for col in ["target", "true_label", "label"]:
             if col in df_run1_pd.columns:
                 label_col = col
                 break
         
-        # Filtrer pour ne garder que les alignements qui ont été conservés après run1
-        # (c'est-à-dire ceux qui sont présents dans run2)
+        # Filter to only keep the alignments that were preserved after run1
+        # (i.e. those that are present in run2)
         run2_real_dir = base_dir / "run_2_real"
         run2_sim_dir = base_dir / "run_2_sim"
         
-        # Récupérer la liste des fichiers qui ont été gardés après run1
+        # Retrieve the list of files that were kept after run1
         kept_after_run1 = set()
         
         if run2_real_dir.exists():
@@ -571,20 +572,20 @@ def create_run1_run2_scatter_plot(base_dir):
         if run2_sim_dir.exists():
             kept_after_run1.update(f.name for f in run2_sim_dir.glob("*.fasta"))
         
-        # Préparer MD5 (pour vérifier qu'on compare bien les mêmes fichiers)
+        # Prepare MD5 (to check that we are comparing the same files)
         md5_map_sim = build_md5_map(run2_sim_dir)
         md5_map_real = build_md5_map(run2_real_dir)
 
-        # Filtrer les DataFrames pour ne garder que les alignements conservés après run1
+        # Filter the DataFrames to only keep the alignments preserved after run1
         if kept_after_run1:
             df_run1_pd_filtered = df_run1_pd[df_run1_pd["filename"].isin(kept_after_run1)].copy()
             df_run2_pd_filtered = df_run2_pd[df_run2_pd["filename"].isin(kept_after_run1)].copy()
         else:
-            # Si les dossiers n'existent pas, utiliser tous les alignements (fallback)
+            # If the directories don't exist, use all alignments (fallback)
             df_run1_pd_filtered = df_run1_pd.copy()
             df_run2_pd_filtered = df_run2_pd.copy()
         
-        # Fusionner les données sur filename (seulement pour les alignements conservés)
+        # Merge the data on filename (only for the alignments preserved)
         df_merged = df_run1_pd_filtered[["filename", prob_col_run1]].merge(
             df_run2_pd_filtered[["filename", prob_col_run2]],
             on="filename",
@@ -592,11 +593,11 @@ def create_run1_run2_scatter_plot(base_dir):
             suffixes=("_run1", "_run2")
         )
 
-        # Ajouter le MD5 au merged (utile pour débugger les "mêmes" fichiers)
+        # Add the MD5 to the merged (useful for debugging "same" files)
         df_merged["md5"] = df_merged["filename"].map(
             lambda fn: md5_map_sim.get(fn) or md5_map_real.get(fn) or "N/A"
         )
-        # Ajouter le path au merged (run_2_sim prioritaire, sinon run_2_real)
+        # Add the path to the merged (run_2_sim prioritized, otherwise run_2_real)
         def _resolve_path(fn: str) -> str:
             p_sim = run2_sim_dir / fn
             if p_sim.exists():
@@ -608,42 +609,42 @@ def create_run1_run2_scatter_plot(base_dir):
 
         df_merged["path"] = df_merged["filename"].map(_resolve_path)
         
-        # Ajouter les labels si disponibles
+        # Add the labels if available
         if label_col and label_col in df_run1_pd.columns:
             labels = df_run1_pd[["filename", label_col]].set_index("filename")[label_col].to_dict()
             df_merged["label"] = df_merged["filename"].map(labels)
-            # Mapper les labels en texte, en gérant les valeurs NaN/None
-            df_merged["label_text"] = df_merged["label"].map({0: "Simulé", 1: "Réel"}).fillna("Inconnu")
+            # Map the labels to text, handling NaN/None values
+            df_merged["label_text"] = df_merged["label"].map({0: "Simulé", 1: "Real"}).fillna("Inconnu")
         else:
             df_merged["label_text"] = "Inconnu"
         
-        # S'assurer que toutes les valeurs sont bien dans le color_discrete_map
-        # Remplacer toute valeur non reconnue par "Inconnu"
-        valid_labels = {"Réel", "Simulé", "Inconnu"}
+        # Ensure that all the values are indeed in the color_discrete_map
+        # Replace any unrecognized value with "Unknown
+        valid_labels = {"Real", "Simulé", "Inconnu"}
         df_merged["label_text"] = df_merged["label_text"].apply(
             lambda x: x if x in valid_labels else "Inconnu"
         )
         
-        # Ajouter une colonne pour indiquer si la séquence simulée a été gardée ou filtrée
-        # Une séquence simulée est gardée si prob_real >= seuil de Youden
+        # Add a column to indicate if the simulated sequence has been kept or filtered
+        # A simulated sequence is kept if prob_real >= Youden threshold
         df_merged["kept_run1"] = False
         df_merged["kept_run2"] = False
         
         if threshold_run1 is not None:
-            # Pour run1 : séquences simulées avec prob_real >= seuil
+            # For RUN1: simulated sequences with prob_real >= threshold
             mask_sim_run1 = df_merged["label_text"] == "Simulé"
             df_merged.loc[mask_sim_run1, "kept_run1"] = (
                 df_merged.loc[mask_sim_run1, f"{prob_col_run1}_run1"] >= threshold_run1
             )
         
         if threshold_run2 is not None:
-            # Pour run2 : séquences simulées avec prob_real >= seuil
+            # For RUN2: simulated sequences with prob_real >= threshold
             mask_sim_run2 = df_merged["label_text"] == "Simulé"
             df_merged.loc[mask_sim_run2, "kept_run2"] = (
                 df_merged.loc[mask_sim_run2, f"{prob_col_run2}_run2"] >= threshold_run2
             )
         
-        # Créer une colonne combinée pour l'affichage
+        #   Create a status column for better legend display
         def get_status(row):
             if row["label_text"] == "Réel":
                 return "Réel"
@@ -663,21 +664,21 @@ def create_run1_run2_scatter_plot(base_dir):
         
         df_merged["status"] = df_merged.apply(get_status, axis=1)
         
-        # Vérifier qu'on a des données valides
+        # Verify that we have valid data
         if df_merged.empty:
             return None
         
-        # Créer le scatter plot avec les statuts détaillés
+        # Create the plot scatter with detailed statuses
         use_go_scatter = False
         try:
-            # Utiliser la colonne status pour un meilleur affichage
+            # Use the status column for a better display
             color_map = {
-                "Réel": "blue",
-                "Simulé (gardée R1+R2)": "green",
-                "Simulé (gardée R1)": "orange",
-                "Simulé (gardée R2)": "yellow",
-                "Simulé (filtrée)": "red",
-                "Inconnu": "gray"
+                "RReal": "blue",
+                "Simulated (kept R1+R2)": "green",
+                "Simulated (kept R1)": "orange",
+                "Simulated (kept R2)": "yellow",
+                "Simulated (filtered)": "red",
+                "Unknown": "gray"
             }
             
             fig = px.scatter(
@@ -692,22 +693,22 @@ def create_run1_run2_scatter_plot(base_dir):
                     f"{prob_col_run2}_run2": "Score Run2 (prob_real)",
                     "status": "Statut"
                 },
-                title="Comparaison des scores Run1 vs Run2 (alignements conservés après Run1)<br><sub>Lignes: seuils de Youden | Couleurs: statut de filtrage Run2</sub>"
+                title="Comparison of Run1 vs Run2 scores (alignments retained after Run1)<br><sub>Lines: Youden thresholds | Colors: Run2 filtering status</sub>"
             )
         except Exception as e:
-            # Si px.scatter échoue, essayer avec go.Scatter directement
-            print(f"Erreur avec px.scatter, utilisation de go.Scatter: {e}")
+            # If px.scatter fails, try with go. Scatter directly
+            print(f"Error with px.scatter, using go. Scatter: {e}")
             use_go_scatter = True
             fig = go.Figure()
             
-            # Ajouter les traces pour chaque statut
+            # Add the traces for each status
             color_map = {
-                "Réel": "blue",
-                "Simulé (gardée R1+R2)": "green",
-                "Simulé (gardée R1)": "orange",
-                "Simulé (gardée R2)": "yellow",
-                "Simulé (filtrée)": "red",
-                "Inconnu": "gray"
+                "Real": "blue",
+                "Simulated (kept R1+R2)": "green",
+                "Simulated (kept R1)": "orange",
+                "Simulated (kept R2)": "yellow",
+                "Simulated (filtered)": "red",
+                "Unknown": "gray"
             }
             
             for status_type, color in color_map.items():
@@ -725,11 +726,11 @@ def create_run1_run2_scatter_plot(base_dir):
                         + status_type + '<extra></extra>'
                     ))
         
-        # Ajouter les lignes de seuil de Youden
+        # Add the Youden threshold lines
         max_val = max(df_merged[f"{prob_col_run1}_run1"].max(), df_merged[f"{prob_col_run2}_run2"].max())
         min_val = min(df_merged[f"{prob_col_run1}_run1"].min(), df_merged[f"{prob_col_run2}_run2"].min())
         
-        # Ligne diagonale (y=x)
+        # Diagonal line (y=x)
         fig.add_trace(go.Scatter(
             x=[min_val, max_val],
             y=[min_val, max_val],
@@ -739,7 +740,7 @@ def create_run1_run2_scatter_plot(base_dir):
             showlegend=False
         ))
         
-        # Ligne verticale pour le seuil Run1
+        # Vertical line for the Run1 threshold
         if threshold_run1 is not None:
             fig.add_vline(
                 x=threshold_run1,
@@ -750,7 +751,7 @@ def create_run1_run2_scatter_plot(base_dir):
                 opacity=0.7
             )
         
-        # Ligne horizontale pour le seuil Run2
+        # Horizontal line for the Run2 threshold
         if threshold_run2 is not None:
             fig.add_hline(
                 y=threshold_run2,
@@ -761,19 +762,19 @@ def create_run1_run2_scatter_plot(base_dir):
                 opacity=0.7
             )
         
-        # Mettre à jour le layout une seule fois à la fin
+        # Update the layout only once at the end
         layout_updates = {
             "template": "plotly_white",
             "height": 600,
             "hovermode": 'closest'
         }
         
-        # Si on a utilisé go.Scatter (fallback), ajouter les titres d'axes
+        # If we used go.Scatter (fallback), add the axis titles
         if use_go_scatter:
             layout_updates.update({
-                "xaxis_title": f"Score Run1 ({prob_col_run1})",
-                "yaxis_title": f"Score Run2 ({prob_col_run2})",
-                "title": "Comparaison des scores Run1 vs Run2 (alignements conservés après Run1)<br><sub>Lignes: seuils de Youden | Couleurs: statut de filtrage Run2</sub>"
+                "xaxis_title": f"Run1 Score ({prob_col_run1})",
+                "yaxis_title": f"Run2 Score ({prob_col_run2})",
+                "title": "Comparison of Run1 vs Run2 scores (alignments retained after Run1)<br><sub>Lines: Youden thresholds | Colors: Run2 filtering status</sub>"
             })
         
         fig.update_layout(**layout_updates)
@@ -781,44 +782,44 @@ def create_run1_run2_scatter_plot(base_dir):
         return fig
     
     except Exception as e:
-        print(f"Erreur lors de la création du scatter plot: {e}")
+        print(f"Error while creating the scatter plot: {e}")
         import traceback
         traceback.print_exc()
         return None
 
 
 def get_new_simulation_stats(base_dir):
-    """Récupère les statistiques détaillées sur les nouvelles simulations générées dans Run2"""
+    """Retrieve detailed statistics on new simulations generated in Run2"""
     try:
-        # Charger les prédictions des nouvelles simulations
+        # Load the predictions of the new simulations
         new_sim_preds_file = base_dir / "run_2" / "new_sim_predictions.parquet"
         
         if not new_sim_preds_file.exists():
             return None
         
-        # Charger les données
+        # Load the data
         if HAS_POLARS:
             df = pl.read_parquet(new_sim_preds_file)
             df_pd = df.to_pandas()
         else:
             df_pd = pd.read_parquet(new_sim_preds_file)
         
-        # Compter le nombre total de nouvelles simulations générées
+        # Count the total number of new simulations generated
         new_sim_dir = base_dir / "run_2" / "new_sim"
         num_generated = len(list(new_sim_dir.glob("*.fasta"))) if new_sim_dir.exists() else 0
         
-        # Identifier la colonne de probabilité
+        # Identify the probability column
         prob_col = "prob_real" if "prob_real" in df_pd.columns else None
         if not prob_col or df_pd.empty:
             return None
         
         scores = df_pd[prob_col].values
         
-        # Calculer les statistiques de base
-        num_selected = len(df_pd[df_pd[prob_col] >= 0.5])  # Au-dessus du seuil
+        # Calculate the basic statistics
+        num_selected = len(df_pd[df_pd[prob_col] >= 0.5])  # Above the threshold
         selection_rate = (num_selected / num_generated * 100) if num_generated > 0 else 0.0
         
-        # Statistiques descriptives
+        # Descriptive statistics
         median_score = np.median(scores)
         mean_score = np.mean(scores)
         std_score = np.std(scores)
@@ -829,7 +830,7 @@ def get_new_simulation_stats(base_dir):
         q25 = np.percentile(scores, 25)
         q75 = np.percentile(scores, 75)
         
-        # Pourcentages de sélection à différents seuils
+        # Percentages of selection at different thresholds
         threshold_05 = len(df_pd[df_pd[prob_col] >= 0.5])
         threshold_07 = len(df_pd[df_pd[prob_col] >= 0.7])
         threshold_09 = len(df_pd[df_pd[prob_col] >= 0.9])
@@ -848,18 +849,18 @@ def get_new_simulation_stats(base_dir):
             "threshold_05": threshold_05,
             "threshold_07": threshold_07,
             "threshold_09": threshold_09,
-            "scores": scores  # Pour les visualisations
+            "scores": scores  # For visualizations
         }
     
     except Exception as e:
-        print(f"Erreur lors du calcul des statistiques des nouvelles simulations: {e}")
+        print(f"Error while calculating statistics for new simulations: {e}")
         import traceback
         traceback.print_exc()
         return None
 
 
 def get_run_statistics():
-    """Récupère les statistiques sur les runs (données initiales, gardées après run 1 et run 2)"""
+    """Retrieve statistics on the runs (initial data, kept after run 1 and run 2)"""
     base_dir = results_path() / "classification"
     
     stats = {
@@ -876,7 +877,7 @@ def get_run_statistics():
         "run2_sim_path": "N/A"
     }
     
-    # Compter les données initiales
+    # Count the initial data
     initial_real_dir = Path("results/preprocessed/clean_data")
     initial_sim_dir = Path("results/simulations")
     
@@ -885,7 +886,7 @@ def get_run_statistics():
     if initial_sim_dir.exists():
         stats["initial_sim"] = len(list(initial_sim_dir.glob("*.fasta")))
     
-    # Données gardées après run 1 (= données dans run_2)
+    # Data kept after run 1 (= data in run_2)
     run2_real_dir = base_dir / "run_2_real"
     run2_sim_dir = base_dir / "run_2_sim"
     
@@ -895,11 +896,11 @@ def get_run_statistics():
         stats["run2_sim_path"] = str(run2_sim_dir)
         stats["run1_kept_sim"] = len(list(run2_sim_dir.glob("*.fasta")))
     
-    # Calculer les pourcentages pour run 1
+    # Calculate the percentages for run 1
     if stats["initial_sim"] > 0:
         stats["run1_kept_percentage"] = (stats["run1_kept_sim"] / stats["initial_sim"]) * 100
     
-    # Chercher le threshold utilisé dans les logs (prendre le plus récent)
+    # Search for the threshold used in the logs (take the most recent log file)
     log_files = list(base_dir.glob("pipeline_*.log"))
     log_path = None
     if log_files:
@@ -918,32 +919,32 @@ def get_run_statistics():
         except:
             pass
     
-    # Données après run 2 : extraire depuis les logs (formats multiples)
+    # Data after run 2 : extract from logs (multiple formats possible)
     if log_path:
         try:
             with open(log_path, 'r') as f:
                 content = f.read()
-                # Chercher le pattern pour RUN 2
-                # Ex: "[RUN 2] Selected 68 sims flagged REAL"
-                # ou  "[RUN 2] Selected 68 sims flagged REAL (7.90% of initial 861 simulated alignments)"
+                # Search model for RUN 2
+                # Ex: "[RUN 2] Selected 68 sims marked REAL"
+                # or  "[RUN 2] Selected 68 sims marked REAL (7.90% of the 861 initial simulated alignments)
                 match = re.search(r"\[RUN 2\]\s+Selected\s+(\d+)\s+sims\s+flagged\s+REAL", content)
                 if match:
                     stats["run2_kept_sim"] = int(match.group(1))
                     
-                    # Calculer les pourcentages pour run 2
+                    # Calculate the percentages for RUN2
                     if stats["run1_kept_sim"] > 0:
                         stats["run2_kept_percentage_from_run1"] = (stats["run2_kept_sim"] / stats["run1_kept_sim"]) * 100
                     if stats["initial_sim"] > 0:
                         stats["run2_kept_percentage_from_initial"] = (stats["run2_kept_sim"] / stats["initial_sim"]) * 100
                 
-                # Aussi chercher le threshold de RUN 2
+                # Also search for the threshold of RUN2
                 match2 = re.search(r"\[RUN 2\].*?optimal threshold = ([\d.]+)", content)
                 if match2:
                     stats["run2_threshold"] = match2.group(1)
         except Exception as e:
             print(f"Erreur lors de la lecture du log pour RUN 2: {e}")
     
-    # Fallback: si le log n'a pas l'info RUN2, utiliser le dataset dashboard (source plus fiable)
+    # Backup solution: if the log does not have the RUN2 info, use the dashboard of the dataset (more reliable source)
     try:
         ds = load_dashboard_dataset_df(base_dir)
         if ds is not None and not ds.empty:
@@ -951,8 +952,9 @@ def get_run_statistics():
             if stats["run2_threshold"] == "N/A" and ds_stats.get("youden_run2") is not None:
                 stats["run2_threshold"] = f"{ds_stats['youden_run2']:.4f}"
             if stats["run2_kept_sim"] == 0 and ds_stats.get("n_sim_passed_both") is not None:
-                # Attention: ds_stats['n_sim_passed_both'] = simulés passés R1&R2 (plus strict),
-                # mais c'est au moins une valeur non nulle si RUN2 existe.
+
+                # Attention: ds_stats['n_sim_passed_both'] = passed simulated R1&R2 (more strict),
+                # but it’s at least a non-zero value if RUN2 exists.
                 stats["run2_kept_sim"] = int(ds_stats["n_sim_passed_both"])
                 if stats["run1_kept_sim"] > 0:
                     stats["run2_kept_percentage_from_run1"] = (stats["run2_kept_sim"] / stats["run1_kept_sim"]) * 100
@@ -965,7 +967,7 @@ def get_run_statistics():
 
 
 def load_dashboard_dataset_df(classif_dir: Path) -> pd.DataFrame | None:
-    """Charge le dataset dashboard (Run2) si présent."""
+    """Load the dashboard dataset (Run2) if present"""
     p = classif_dir / "run_2" / "dashboard_dataset.parquet"
     if not p.exists():
         return None
@@ -974,21 +976,21 @@ def load_dashboard_dataset_df(classif_dir: Path) -> pd.DataFrame | None:
             return pl.read_parquet(p).to_pandas()
         return pd.read_parquet(p)
     except Exception as e:
-        print(f"Erreur lors du chargement de {p}: {e}")
+        print(f"error loading {p}: {e}")
         return None
 
 
 
 def load_or_build_dashboard_dataset_df(classif_dir: Path) -> pd.DataFrame | None:
     """
-    Charge le dataset dashboard.
-    S'il n'existe pas, le construit automatiquement puis recharge.
+    Load the dashboard dataset.
+    If it does not exist, it is automatically constructed and then reloaded.
     """
     ds = load_dashboard_dataset_df(classif_dir)
     if ds is not None and not ds.empty:
         return ds
 
-    # Dataset absent → tentative de construction
+    # Missing dataset attempt to build
     try:
         print("[Dashboard] dashboard_dataset.parquet not found, building it...")
         subprocess.run(
@@ -999,12 +1001,12 @@ def load_or_build_dashboard_dataset_df(classif_dir: Path) -> pd.DataFrame | None
         print(f"[Dashboard] Failed to build dashboard dataset: {e}")
         return None
 
-    # Recharge après construction
+    # Recharge after construction
     return load_dashboard_dataset_df(classif_dir)
 
 
 def compute_dashboard_stats(df: pd.DataFrame) -> dict:
-    """Stats fiables basées sur dashboard_dataset.parquet."""
+    """Reliable stats based on dashboard_dataset.parquet"""
     stats: dict = {}
     stats["n_total"] = len(df)
     if "true_label" in df.columns:
@@ -1030,8 +1032,7 @@ def compute_dashboard_stats(df: pd.DataFrame) -> dict:
 
 def make_violin_plot(df: pd.DataFrame) -> go.Figure:
     """
-    Violin plots Réel vs Simulé pour RUN1 et RUN2 (meilleur classifieur),
-    avec couleurs cohérentes.
+    Violin plots Real vs Simulated for RUN1 and RUN2 (best classifier), with consistent colors.
     """
     fig = make_subplots(rows=1, cols=2, subplot_titles=("RUN 1", "RUN 2"), horizontal_spacing=0.12)
 
@@ -1049,7 +1050,7 @@ def make_violin_plot(df: pd.DataFrame) -> go.Figure:
     ]:
         if col not in df.columns:
             continue
-        # Downsample simulés pour matcher le nombre de réels (comparaison équitable)
+        # Downsample simulated data to match the number of real data (fair comparison)
         real_vals_full = df.loc[df["true_label"] == 1, col].dropna().to_numpy()
         sim_vals_full = df.loc[df["true_label"] == 0, col].dropna().to_numpy()
         n = min(len(real_vals_full), len(sim_vals_full))
@@ -1079,7 +1080,7 @@ def make_violin_plot(df: pd.DataFrame) -> go.Figure:
                 col=col_idx,
             )
 
-        # Seuil Youden du run
+        # Youden threshold of the run
         if youden_col in df.columns and df[youden_col].notna().any():
             thr = float(df[youden_col].dropna().iloc[0]) * 100.0
             fig.add_hline(
@@ -1087,7 +1088,8 @@ def make_violin_plot(df: pd.DataFrame) -> go.Figure:
                 line_dash="dash",
                 line_color="red",
                 line_width=2,
-                # Eviter d'empiéter sur le titre du subplot
+
+                # Avoid infringing on the title of the subplot
                 annotation_text=f"Youden: {thr:.1f}%",
                 annotation_position="bottom right",
                 annotation_font=dict(size=10),
@@ -1096,9 +1098,9 @@ def make_violin_plot(df: pd.DataFrame) -> go.Figure:
                 col=col_idx,
             )
 
-    fig.update_yaxes(range=[0, 100], ticksuffix="%", title_text="Probabilité prédite (%)", row=1, col=1)
-    fig.update_yaxes(range=[0, 100], ticksuffix="%", title_text="Probabilité prédite (%)", row=1, col=2)
-    fig.update_layout(template="plotly_white", height=520, title="Distribution des probabilités (Meilleur classifieur) — RUN 1 vs RUN 2")
+    fig.update_yaxes(range=[0, 100], ticksuffix="%", title_text="Predicted probability (%)", row=1, col=1)
+    fig.update_yaxes(range=[0, 100], ticksuffix="%", title_text="Predicted probability (%)", row=1, col=2)
+    fig.update_layout(template="plotly_white", height=520, title="Probability distribution (Best classifier) - RUN 1 vs RUN 2")
     return fig
 
 
@@ -1129,7 +1131,8 @@ def make_histograms(df: pd.DataFrame) -> go.Figure:
 
         if youden_col in df.columns and df[youden_col].notna().any():
             thr = float(df[youden_col].dropna().iloc[0]) * 100.0
-            # Mettre l'annotation en bas pour éviter les titres
+
+            # Put the annotation at the bottom to avoid titles
             fig.add_vline(
                 x=thr,
                 line_dash="dash",
@@ -1142,17 +1145,17 @@ def make_histograms(df: pd.DataFrame) -> go.Figure:
                 col=col_idx,
             )
 
-    fig.update_layout(template="plotly_white", height=520, barmode="overlay", title="Histogrammes des probabilités — RUN 1 vs RUN 2")
+    fig.update_layout(template="plotly_white", height=520, barmode="overlay", title="Histograms of probabilities — RUN 1 vs RUN 2")
     fig.update_xaxes(range=[0, 100], ticksuffix="%")
     fig.update_yaxes(title_text="Fréquence")
     return fig
 
 
 def make_boxplot_comparison(df: pd.DataFrame) -> go.Figure:
-    # 4 boxplots lisibles: (RUN1, RUN2) x (Réel, Simulé) sans chevauchement
+    # 4 boxplots lisibles : (RUN1, RUN2) x (Réel, Simulé) sans chevauchement
     fig = make_subplots(rows=1, cols=2, subplot_titles=("RUN 1", "RUN 2"), horizontal_spacing=0.12)
     if df.empty or "true_label" not in df.columns:
-        fig.add_annotation(text="Données insuffisantes pour boxplot", x=0.5, y=0.5, xref="paper", yref="paper", showarrow=False)
+        fig.add_annotation(text="Insufficient data for boxplot", x=0.5, y=0.5, xref="paper", yref="paper", showarrow=False)
         fig.update_layout(template="plotly_white", height=450)
         return fig
 
@@ -1163,7 +1166,7 @@ def make_boxplot_comparison(df: pd.DataFrame) -> go.Figure:
         if run_col not in df.columns:
             continue
 
-        # Même stratégie: échantillonner pour comparer à effectifs égaux
+        # Same strategy: sample to compare to equal numbers
         real_full = df.loc[df["true_label"] == 1, run_col].dropna().to_numpy()
         sim_full = df.loc[df["true_label"] == 0, run_col].dropna().to_numpy()
         n = min(len(real_full), len(sim_full))
@@ -1198,7 +1201,7 @@ def make_boxplot_comparison(df: pd.DataFrame) -> go.Figure:
             col=col_idx,
         )
 
-        # Youden en bas (évite les titres)
+        # Youden at the bottom (avoid headlines)
         if youden_col in df.columns and df[youden_col].notna().any():
             thr = float(df[youden_col].dropna().iloc[0]) * 100.0
             fig.add_hline(
@@ -1217,15 +1220,15 @@ def make_boxplot_comparison(df: pd.DataFrame) -> go.Figure:
     fig.update_layout(
         template="plotly_white",
         height=550,
-        title="Boxplots (Réel vs Simulé) — RUN 1 vs RUN 2",
-        yaxis_title="Probabilité prédite (%)",
+        title="Boxplots (RReal vs Simulated) — RUN 1 vs RUN 2",
+        yaxis_title="Predicted probability (%)",
     )
     fig.update_yaxes(range=[0, 100], ticksuffix="%")
     return fig
 
 
 def create_roc_curves_plotly(classifier):
-    """Crée les courbes ROC interactives avec Plotly pour un classificateur"""
+    """Create the interactive ROC curves with Plotly for a classifier"""
     fig = go.Figure()
     
     colors = {"run_1": "blue", "run_2": "green"}
@@ -1236,8 +1239,8 @@ def create_roc_curves_plotly(classifier):
             roc_data = load_roc_data(classifier, run_num)
             if roc_data is not None and not roc_data.empty:
                 found_data = True
-                # Calculer AUC
-                from sklearn.metrics import auc
+
+                # Calculate AUC
                 auc_score = auc(roc_data["fpr"], roc_data["tpr"])
                 
                 fig.add_trace(go.Scatter(
@@ -1248,7 +1251,7 @@ def create_roc_curves_plotly(classifier):
                     line=dict(color=colors[f"run_{run_num}"], width=2),
                 ))
 
-                # Seuil optimal de Youden (max TPR - FPR) + point sur la courbe
+                # Youden’s optimal threshold (max TPR - FPR) + point on the curve
                 if "threshold" in roc_data.columns:
                     try:
                         j = (roc_data["tpr"] - roc_data["fpr"]).to_numpy()
@@ -1271,7 +1274,7 @@ def create_roc_curves_plotly(classifier):
                         pass
         
         if found_data:
-            # Ligne de référence (classifieur aléatoire)
+            # Reference line (random classifier)
             fig.add_trace(go.Scatter(
                 x=[0, 1],
                 y=[0, 1],
@@ -1293,11 +1296,11 @@ def create_roc_curves_plotly(classifier):
         )
         
         if not found_data:
-            # Définir les limites de l'axe même sans données
+            # Define axis boundaries even without data
             fig.update_xaxes(range=[0, 1])
             fig.update_yaxes(range=[0, 1])
             fig.add_annotation(
-                text=f"Aucune donnée ROC disponible pour {classifier}<br><br>Les ROC sont calculées à partir de best_preds.parquet<br>qui doivent contenir 'prob_real' et 'target'",
+                text=f"No ROC data available for {classifier}<br><br>ROC curves are computed from best_preds.parquet<br>which must contain 'prob_real' and 'target'",
                 xref="paper", yref="paper",
                 x=0.5, y=0.5,
                 showarrow=False,
@@ -1317,7 +1320,7 @@ def create_roc_curves_plotly(classifier):
 
 
 def create_learning_curves_plotly(classifier):
-    """Crée les courbes d'apprentissage interactives avec Plotly pour un classificateur"""
+    """Create the interactive learning curves with Plotly for a classifier"""
     fig = make_subplots(
         rows=2, cols=1,
         subplot_titles=('RUN 1', 'RUN 2'),
@@ -1334,7 +1337,7 @@ def create_learning_curves_plotly(classifier):
             if history is not None and not history.empty and "epoch" in history.columns:
                 found_data = True
                 
-                # Identifier les colonnes de loss
+                # Identify the loss columns
                 train_loss_col = None
                 val_loss_col = None
                 
@@ -1344,7 +1347,7 @@ def create_learning_curves_plotly(classifier):
                     if "val" in col.lower() and "loss" in col.lower():
                         val_loss_col = col
                 
-                # Grouper par epoch (moyenne si plusieurs runs)
+                # Group by epoch (average if several runs)
                 grouped = history.groupby("epoch").mean(numeric_only=True).reset_index()
                 
                 # Train loss
@@ -1383,7 +1386,7 @@ def create_learning_curves_plotly(classifier):
         fig.update_yaxes(title_text="Loss", row=2, col=1)
         
         fig.update_layout(
-            title=f"Courbes d'apprentissage - {classifier}",
+            title=f"Learning curves - {classifier}",
             template="plotly_white",
             hovermode='x unified',
             height=600
@@ -1391,7 +1394,7 @@ def create_learning_curves_plotly(classifier):
         
         if not found_data:
             fig.add_annotation(
-                text=f"Aucune donnée d'entraînement disponible pour {classifier}<br>Vérifiez que le classificateur a été entraîné",
+                text=f"No training data available to {classifier}<br>Check that the classifier has been trained and that history files are present.",
                 xref="paper", yref="paper",
                 x=0.5, y=0.5,
                 showarrow=False,
@@ -1463,7 +1466,7 @@ def make_app():
                                             html.Hr(),
                                             html.Div([
                                 html.Strong("Tree files:"),
-                                html.P("Cliquez sur un arbre pour le visualiser", className="text-muted small mb-2"),
+                                html.P("Click on a tree to view itr", className="text-muted small mb-2"),
                                                 html.Div(id="tree-list")
                                             ]),
                                         ]
@@ -1508,7 +1511,7 @@ def make_app():
         Input("input-interval", "value"),
     )
     def update_interval(minutes):
-        """Convertit les minutes en millisecondes pour l'auto-refresh"""
+        """Converts minutes to milliseconds for auto-refresh interval."""
         try:
             minutes = int(minutes)
             # Minimum 1 minute (60000 ms)
@@ -1540,7 +1543,7 @@ def make_app():
                     color="secondary"
                 )
 
-            # Classification (adapter aux sorties actuelles: parquet/logs/exports)
+            # Classification (adapt to current outputs: parquet/logs/exports)
             cd = results_path() / "classification"
             classif_candidates = []
             if cd.exists():
@@ -1574,7 +1577,7 @@ def make_app():
                         className="mb-1",
                     )
 
-                # fichiers clés
+                # key files
                 classif_candidates.extend(
                     [
                         file_row(cd / "pipeline_20251217-120751.log", "pipeline log (dernier)"),
@@ -1585,12 +1588,12 @@ def make_app():
                     ]
                 )
 
-                # afficher le vrai "dernier pipeline log" si présent
+                # display the real 'last pipeline log' if present
                 pipeline_logs = sorted(cd.glob("pipeline_*.log"), key=lambda p: p.stat().st_mtime, reverse=True)
                 if pipeline_logs:
                     classif_candidates[0] = file_row(pipeline_logs[0], f"pipeline log (dernier): {pipeline_logs[0].name}")
 
-                # exports (dossiers)
+                # exports (files)
                 exports_dir = cd / "exports"
                 if exports_dir.exists():
                     classif_candidates.append(
@@ -1604,11 +1607,11 @@ def make_app():
                     )
             if not classif_candidates:
                 classif_candidates = [html.Div(
-                    [html.I(className="bi bi-info-circle me-1"), "Aucun fichier de classification trouvé"],
+                    [html.I(className="bi bi-info-circle me-1"), "No classification file found"],
                     className="text-muted small"
                 )]
 
-            # Trees - Affichage amélioré avec liens cliquables
+            # Trees - Improved display with clickable links
             trees = list_tree_files()
             if trees:
                 tree_nodes = []
@@ -1630,7 +1633,7 @@ def make_app():
                         )
                     )
                 
-                # Créer la liste avec overflow
+                # Create the list with overflow
                 tree_display = html.Div(tree_nodes, style={"maxHeight": "400px", "overflowY": "auto"})
             else:
                 tree_display = html.Div("No tree files found in results/trees", className="text-muted text-center py-3")
@@ -1642,7 +1645,7 @@ def make_app():
             error_msg = html.Div(f"Error: {str(e)}", className="text-danger small")
             return error_msg, error_msg, error_msg
 
-    # Callbacks pour synchroniser l'URL avec l'état
+    # Callbacks to synchronize the URL with the state of the app
     @app.callback(
         Output("tabs-main", "value"),
         Output("last-action", "children"),
@@ -1650,18 +1653,18 @@ def make_app():
         prevent_initial_call=False,
     )
     def sync_tab_from_url(search):
-        """Synchronise l'onglet actif et affiche l'arbre sélectionné depuis l'URL."""
+        """Synchronize the active tab and display the selected tree from the URL"""
         if search:
             params = parse_qs(search.lstrip('?'))
             tab = params.get('tab', ['tab-sim'])[0]
             
-            # Si un arbre est sélectionné dans l'URL, afficher le message
+            # If a tree is selected in the URL, display the message
             if 'tree' in params:
                 tree_name = params['tree'][0]
                 return tab, f"Arbre sélectionné: {tree_name}"
             
             return tab, ""
-        return "tab-sim", ""  # Onglet par défaut
+        return "tab-sim", ""  # Default tab
     
     @app.callback(
         Output("url", "search", allow_duplicate=True),
@@ -1670,18 +1673,18 @@ def make_app():
         prevent_initial_call=True,
     )
     def sync_url_from_tab(tab, current_search):
-        """Met à jour l'URL quand l'utilisateur change d'onglet manuellement."""
-        # Parser les paramètres actuels
+        """Update the URL when the user changes tabs manually"""
+        # Parser the current settings
         params = {}
         if current_search:
             params = parse_qs(current_search.lstrip('?'))
-            # Convertir les listes en valeurs simples
+            # Convert lists to simple values
             params = {k: v[0] if isinstance(v, list) else v for k, v in params.items()}
         
-        # Mettre à jour le paramètre tab
+        # Update the tab parameter
         params['tab'] = tab
         
-        # Reconstruire l'URL
+        # Reconstruct the URL
         return '?' + urlencode(params)
     
     @app.callback(
@@ -1691,7 +1694,7 @@ def make_app():
         Input("interval-refresh", "n_intervals"),
     )
     def render_tab(tab, url_search, _):
-        """Render the main tab content depending on which tab is active."""
+        """Render the main tab content depending on which tab is active"""
         try:
             if tab == "tab-sim":
                 metrics_file = results_path() / "metrics_results" / "mpd_results.csv"
@@ -1705,16 +1708,16 @@ def make_app():
                             dbc.Col([
                                 dbc.Card([
                                     dbc.CardBody([
-                                        html.H5("Options d'affichage", className="mb-3"),
+                                        html.H5("Display options", className="mb-3"),
                                         dbc.Switch(
                                             id="outlier-toggle",
-                                            label="Masquer les outliers (IQR method)",
+                                            label="Hide the outliers (IQR method)",
                                             value=False,
                                             className="mb-2"
                                         ),
                                         html.Small(
-                                            "Les outliers sont détectés avec la méthode IQR (Interquartile Range). "
-                                            "Les valeurs en dehors de Q1-1.5*IQR et Q3+1.5*IQR sont considérées comme outliers.",
+                                            "Outliers are detected with the IQR (Interquartile Range) method. "
+                                            "Values outside of Q1-1.5*IQR and Q3+1.5*IQR are considered outliers.",
                                             className="text-muted"
                                         )
                                     ])
@@ -1734,36 +1737,36 @@ def make_app():
 
                 predictions_dir = classif_dir / "predictions_analysis"
                 
-                # Déterminer le meilleur classificateur
+                # Determine the best classifier
                 best_clf = get_best_classifier()
                 
-                # Récupérer les statistiques des runs
+                # Retrieve the run statistics
                 run_stats = get_run_statistics()
                 ds_df = load_or_build_dashboard_dataset_df(classif_dir)
                 ds_stats = compute_dashboard_stats(ds_df) if ds_df is not None else None
                 
                 children = [
-                    html.H3("Résultats de Classification", className="mb-4 text-center"),
+                    html.H3("Classification Results", className="mb-4 text-center"),
                     html.Hr(),
                     
                     # Section Statistiques
-                    html.H4("Statistiques des Runs", className="mb-3"),
+                    html.H4("Run Statistics", className="mb-3"),
                     dbc.Row([
                         dbc.Col([
                             dbc.Card([
-                                dbc.CardHeader("Données initiales"),
+                                dbc.CardHeader("Initial Data"),
                                 dbc.CardBody([
-                                    html.P([html.Strong("Réelles: "), f"{run_stats['initial_real']}"]),
-                                    html.P([html.Strong("Simulées: "), f"{run_stats['initial_sim']}"]),
+                                    html.P([html.Strong("Real: "), f"{run_stats['initial_real']}"]),
+                                    html.P([html.Strong("Simulated: "), f"{run_stats['initial_sim']}"]),
                                 ])
                             ])
                         ], width=3),
                         dbc.Col([
                             dbc.Card([
-                                dbc.CardHeader("Après RUN 1"),
+                                dbc.CardHeader("After RUN1"),
                                 dbc.CardBody([
-                                    html.P([html.Strong("Simulées gardées: "), f"{run_stats['run1_kept_sim']}"]),
-                                    html.P([html.Strong("Pourcentage: "), f"{run_stats['run1_kept_percentage']:.2f}%"]),
+                                    html.P([html.Strong("Simulated kept: "), f"{run_stats['run1_kept_sim']}"]),
+                                    html.P([html.Strong("Percentage: "), f"{run_stats['run1_kept_percentage']:.2f}%"]),
                                     html.P([html.Strong("Threshold: "), f"{run_stats['run1_threshold']}"]),
                                 ])
                             ])
@@ -1772,23 +1775,23 @@ def make_app():
                             dbc.Card([
                                 dbc.CardHeader("Après RUN 2"),
                                 dbc.CardBody([
-                                    html.P([html.Strong("Simulées gardées (log): "), f"{run_stats['run2_kept_sim']}"]),
-                                    html.P([html.Strong("% depuis RUN 1 (log): "), f"{run_stats['run2_kept_percentage_from_run1']:.2f}%"]),
-                                    html.P([html.Strong("% depuis initial (log): "), f"{run_stats['run2_kept_percentage_from_initial']:.2f}%"]),
+                                    html.P([html.Strong("Simulated kept (log): "), f"{run_stats['run2_kept_sim']}"]),
+                                    html.P([html.Strong("% from RUN1 (log): "), f"{run_stats['run2_kept_percentage_from_run1']:.2f}%"]),
+                                    html.P([html.Strong("% from initial (log): "), f"{run_stats['run2_kept_percentage_from_initial']:.2f}%"]),
                                     html.P([html.Strong("Threshold RUN2 (log): "), f"{run_stats.get('run2_threshold', 'N/A')}"]),
                                     html.Hr(),
                                     html.P([html.Strong("Dataset dashboard: "), "OK" if ds_stats else "N/A"]),
                                     html.P([html.Strong("Youden RUN1 (dataset): "), f"{ds_stats['youden_run1']:.4f}" if ds_stats and ds_stats.get("youden_run1") is not None else "N/A"]),
                                     html.P([html.Strong("Youden RUN2 (dataset): "), f"{ds_stats['youden_run2']:.4f}" if ds_stats and ds_stats.get("youden_run2") is not None else "N/A"]),
-                                    html.P([html.Strong("Simulés passés R1&R2 (dataset): "), f"{ds_stats['n_sim_passed_both']}" if ds_stats and ds_stats.get("n_sim_passed_both") is not None else "N/A"]),
+                                    html.P([html.Strong("Simulated passed R1&R2 (dataset): "), f"{ds_stats['n_sim_passed_both']}" if ds_stats and ds_stats.get("n_sim_passed_both") is not None else "N/A"]),
                                 ])
                             ])
                         ], width=3),
                         dbc.Col([
                             dbc.Card([
-                                dbc.CardHeader("Dossiers de résultats (RUN 2 / exports)"),
+                                dbc.CardHeader("Results directories (RUN2 / exports)"),
                                 dbc.CardBody([
-                                    html.P([html.Strong("RUN2 réelles (entrée): ")], style={"fontSize": "10px"}),
+                                    html.P([html.Strong("RUN2 real (input): ")], style={"fontSize": "10px"}),
                                     html.P(
                                         html.A(
                                             str((classif_dir / "run_2_real").resolve()),
@@ -1797,7 +1800,7 @@ def make_app():
                                             style={"textDecoration": "none", "fontSize": "9px", "wordBreak": "break-all"},
                                         )
                                     ),
-                                    html.P([html.Strong("RUN2 simulées (entrée): ")], style={"fontSize": "10px"}),
+                                    html.P([html.Strong("RUN2 simulated (input): ")], style={"fontSize": "10px"}),
                                     html.P(
                                         html.A(
                                             str((classif_dir / "run_2_sim").resolve()),
@@ -1835,17 +1838,17 @@ def make_app():
                 ]
                 
                 # ==========================================
-                # SECTION 1-2: PLOTS DIRECTS (sans iframe) depuis dashboard_dataset.parquet
+                # SECTION 1-2: DIRECT PLOTS (without iframe) from dashboard_dataset.parquet
                 # ==========================================
                 if ds_df is not None and not ds_df.empty:
-                    # Pour les distributions (violin/hist/box): afficher le dataset complet RUN2 (Réel + Simulé)
-                    # afin d'avoir des histogrammes corrects (pas biaisés par le filtre "passé").
+                    # For distributions (violin/hist/box): display the complete dataset RUN2 (Real + Simulated)
+                    # in order to have correct histograms (not biased by the "passed" filter).
                     ds_view = ds_df
 
                     children.extend([
-                        html.H4(f"Distribution des probabilités (Meilleur: {best_clf})", className="mb-3"),
+                        html.H4(f"Probability distribution (Best: {best_clf})", className="mb-3"),
                         html.P(
-                            "Réel (bleu) vs Simulé (violet). Les seuils de Youden sont indiqués sur chaque run.",
+                            "Real (blue) vs Simulated (purple). Youden thresholds are indicated on each run.",
                             className="text-muted",
                         ),
                         dbc.Row([
@@ -1858,16 +1861,16 @@ def make_app():
                         html.Hr(className="my-4"),
                     ])
                 else:
-                    children.append(html.Div("Dataset dashboard non trouvé. Lance: uv run python scripts/build_dashboard_dataset.py", className="alert alert-warning"))
+                    children.append(html.Div("Dataset dashboard not found. Lunch: uv run python scripts/build_dashboard_dataset.py", className="alert alert-warning"))
                 
                 # ==========================================
-                # SECTION 3: SÉLECTION DU CLASSIFICATEUR
+                # SECTION 3: SELECTION OF THE CLASSIFIER
                 # ==========================================
                 children.extend([
-                    html.H4("Analyse détaillée par classificateur", className="mb-3"),
+                    html.H4("Detailed analysis by classifier", className="mb-3"),
                     dbc.Row([
                         dbc.Col([
-                            html.Label("Sélectionner un classificateur:", className="fw-bold"),
+                            html.Label("Select a classifier:", className="fw-bold"),
                             dcc.Dropdown(
                                 id="classifier-dropdown-tab",
                                 options=[
@@ -1891,36 +1894,35 @@ def make_app():
                 if scatter_fig:
                     children.extend([
                         html.Hr(className="my-4"),
-                        html.H4("Comparaison des scores Run1 vs Run2", className="mb-3"),
+                        html.H4("Comparison of Run1 vs Run2 scores", className="mb-3"),
                         html.P(
                             """
-                            Nuage de points montrant les scores de prédiction des courses 1 et 2.
-                            Seuls les alignements retenus après Run 1 sont affichés (présents dans run_2_real/ et run_2_sim/).
-                            Les lignes en pointillés indiquent les seuils de Youden.
-                            Les couleurs représentent l’état de filtrage dans Run 2 : Réel (bleu), Simulé retenu dans Run 1 et Run 2 (vert), Simulé retenu uniquement dans Run 1 (orange), Simulé retenu uniquement dans Run 2 (jaune) et Alignements simulés filtrés (rouge).
+                            Scatter plot showing the prediction scores of races 1 and 2.
+                            Only the alignments retained after Run 1 are displayed (present in run_2_real/ and run_2_sim/).
+                            The dashed lines indicate the Youden thresholds.
+                            Colors represent the filtering state in Run 2: Real (blue), Simulated retained in Run 1 and Run 2 (green), Simulated retained only in Run 1 (orange), Simulated retained only in Run 2 (yellow) and Filtered Simulated Alignments (red).
                             """, className="text-muted"
                         ),
                         html.P(
-                            "La légende est interactive : en cliquant sur une catégorie, on cache ou on montre les points correspondants, ce qui permet d’explorer de manière ciblée des sous-ensembles d’alignement spécifiques dans le nuage de points." ,  className="alert alert-warning"
-
+                            "The legend is interactive: clicking on a category hides or shows the corresponding points, allowing for targeted exploration of specific subsets of alignments within the scatter plot." ,  className="alert alert-warning"
                         ),
                         dcc.Graph(figure=scatter_fig, id="scatter-run1-run2"),
                         html.Hr(className="my-4"),
                     ])
                 
                 # ==========================================
-                # SECTION 5: STATISTIQUES NOUVELLES SIMULATIONS
+                # SECTION 5: NEW SIMULATION STATISTICS
                 # ==========================================
                 new_sim_stats = get_new_simulation_stats(classif_dir)
                 if new_sim_stats:
-                    # Créer un histogramme des scores des nouvelles simulations
+                    # Create a histogram of the scores of the new simulations
                     hist_fig = None
                     if "scores" in new_sim_stats and len(new_sim_stats["scores"]) > 0:
                         hist_fig = px.histogram(
                             x=new_sim_stats["scores"],
                             nbins=50,
-                            title="Distribution des scores des nouvelles simulations",
-                            labels={"x": "Probabilité d'être réel", "y": "Nombre de simulations"},
+                            title="Distribution of the scores of the new simulations",
+                            labels={"x": "Probability of being real", "y": "Number of simulations"},
                             marginal="box"
                         )
                         hist_fig.update_layout(
@@ -1928,35 +1930,35 @@ def make_app():
                             height=400,
                             showlegend=False
                         )
-                        # Ajouter des lignes verticales pour les seuils
+                        # Add vertical lines for the thresholds
                         hist_fig.add_vline(x=0.5, line_dash="dash", line_color="orange", 
-                                          annotation_text="Seuil 0.5", annotation_position="top")
+                                          annotation_text="Threshold 0.5", annotation_position="top")
                         hist_fig.add_vline(x=0.7, line_dash="dash", line_color="red",
-                                          annotation_text="Seuil 0.7", annotation_position="top")
+                                          annotation_text="Threshold 0.7", annotation_position="top")
                         hist_fig.add_vline(x=new_sim_stats["median_score"], line_dash="dot", 
-                                          line_color="blue", annotation_text="Médiane", annotation_position="top")
+                                          line_color="blue", annotation_text="MMedian", annotation_position="top")
                     
                     children.extend([
-                        html.H4("Statistiques détaillées sur les nouvelles simulations (Run2)", className="mb-3"),
+                        html.H4("Detailed statistics on the new simulations (Run2)", className="mb-3"),
                         html.P(
-                            "Ces statistiques concernent les nouvelles simulations générées entre Run1 et Run2 "
-                            "pour équilibrer le nombre de données simulées dans le dataset d'entraînement de Run2.",
+                            "These statistics concern the new simulations generated between Run1 and Run2 "
+                            "to balance the number of simulated data in the training dataset of Run2.",
                             className="text-muted mb-3"
                         ),
-                        # Première ligne: Métriques principales
+                        # First line: Main metrics
                         dbc.Row([
                             dbc.Col([
                                 dbc.Card([
-                                    dbc.CardHeader("Nombre généré"),
+                                    dbc.CardHeader("Generated number"),
                                     dbc.CardBody([
                                         html.H3(f"{new_sim_stats['num_new_sims']}", className="text-center"),
-                                        html.P("Nouvelles simulations", className="text-muted text-center mb-0")
+                                        html.P("New simulations", className="text-muted text-center mb-0")
                                     ])
                                 ])
                             ], width=2),
                             dbc.Col([
                                 dbc.Card([
-                                    dbc.CardHeader("Sélectionnées (≥0.5)"),
+                                    dbc.CardHeader("Selected (≥0.5)"),
                                     dbc.CardBody([
                                         html.H3(f"{new_sim_stats['num_selected']}", className="text-center"),
                                         html.P(f"({new_sim_stats['selection_rate']:.1f}%)", className="text-muted text-center mb-0")
@@ -1968,22 +1970,22 @@ def make_app():
                                     dbc.CardHeader("Score médian"),
                                     dbc.CardBody([
                                         html.H3(f"{new_sim_stats['median_score']:.3f}", className="text-center"),
-                                        html.P("Probabilité médiane", className="text-muted text-center mb-0")
+                                        html.P("Median probability", className="text-muted text-center mb-0")
                                     ])
                                 ])
                             ], width=2),
                             dbc.Col([
                                 dbc.Card([
-                                    dbc.CardHeader("Score moyen"),
+                                    dbc.CardHeader("Mean score"),
                                     dbc.CardBody([
                                         html.H3(f"{new_sim_stats['mean_score']:.3f}", className="text-center"),
-                                        html.P("Probabilité moyenne", className="text-muted text-center mb-0")
+                                        html.P("Mean probability", className="text-muted text-center mb-0")
                                     ])
                                 ])
                             ], width=2),
                             dbc.Col([
                                 dbc.Card([
-                                    dbc.CardHeader("Écart-type"),
+                                    dbc.CardHeader("Standard deviation"),
                                     dbc.CardBody([
                                         html.H3(f"{new_sim_stats['std_score']:.3f}", className="text-center"),
                                         html.P("Dispersion", className="text-muted text-center mb-0")
@@ -2001,7 +2003,7 @@ def make_app():
                                 ])
                             ], width=2),
                         ], className="mb-3"),
-                        # Deuxième ligne: Quartiles et seuils
+                        # Second line: Quartiles and thresholds
                         dbc.Row([
                             dbc.Col([
                                 dbc.Card([
@@ -2014,7 +2016,7 @@ def make_app():
                             ], width=3),
                             dbc.Col([
                                 dbc.Card([
-                                    dbc.CardHeader("Sélection par seuil"),
+                                    dbc.CardHeader("Selection by threshold"),
                                     dbc.CardBody([
                                         html.P([html.Strong("≥ 0.5: "), f"{new_sim_stats['threshold_05']} simulations"], className="mb-1"),
                                         html.P([html.Strong("≥ 0.7: "), f"{new_sim_stats['threshold_07']} simulations"], className="mb-1"),
@@ -2024,15 +2026,15 @@ def make_app():
                             ], width=3),
                             dbc.Col([
                                 dbc.Card([
-                                    dbc.CardHeader("Taux de sélection"),
+                                    dbc.CardHeader("Selection rate (%)"),
                                     dbc.CardBody([
-                                        html.P([html.Strong("Seuil 0.5: "), 
+                                        html.P([html.Strong("Threshold 0.5: "), 
                                                f"{(new_sim_stats['threshold_05']/new_sim_stats['num_new_sims']*100):.1f}%"], 
                                               className="mb-1"),
-                                        html.P([html.Strong("Seuil 0.7: "), 
+                                        html.P([html.Strong("Threshold 0.7: "), 
                                                f"{(new_sim_stats['threshold_07']/new_sim_stats['num_new_sims']*100):.1f}%"], 
                                               className="mb-1"),
-                                        html.P([html.Strong("Seuil 0.9: "), 
+                                        html.P([html.Strong("Threshold 0.9: "), 
                                                f"{(new_sim_stats['threshold_09']/new_sim_stats['num_new_sims']*100):.1f}%"], 
                                               className="mb-0"),
                                     ])
@@ -2049,32 +2051,32 @@ def make_app():
                                 ])
                             ], width=3),
                         ], className="mb-4"),
-                        # Histogramme de distribution
+                        # Distribution histogram
                         html.Div([
                             dcc.Graph(figure=hist_fig, id="new-sim-histogram") if hist_fig else 
-                            html.Div("Données insuffisantes pour générer l'histogramme", className="alert alert-info")
+                            html.Div("Insufficient data to generate the histogram", className="alert alert-info")
                         ], className="mb-4"),
                         html.Hr(className="my-4"),
                     ])
                 
                 # ==========================================
-                # SECTION 6: MEILLEURES PRÉDICTIONS RUN 2
+                # SECTION 6: BEST PREDICTIONS RUN 2
                 # ==========================================
                 best_preds_df = get_best_predictions_run2()
                 if best_preds_df is not None and not best_preds_df.empty:
                     children.extend([
                         html.Hr(className="my-4"),
-                        html.H4("Meilleures prédictions RUN 2 (Analyse complète)", className="mb-3"),
+                        html.H4("Best predictions RUN 2 (Complete analysis)", className="mb-3"),
                         html.P([
-                            f"Top {min(50, len(best_preds_df))} simulations classées par probabilité RUN 2. ",
-                            html.Strong("Colonnes : "),
-                            "filename, prob_real_run1 (RUN 1), pred_class_run1, prob_real_run2 (RUN 2), pred_class_run2, longueur alignement, nombre de séquences"
+                            f"Top {min(50, len(best_preds_df))} simulations ranked by probability RUN 2. ",
+                            html.Strong("Columns : "),
+                            "filename, prob_real_run1 (RUN 1), pred_class_run1, prob_real_run2 (RUN 2), pred_class_run2, alignment length, number of sequences"
                         ], className="text-muted"),
                         dbc.Card([
                             dbc.CardBody([
                                 html.Div([
                                     dbc.Table.from_dataframe(
-                                        best_preds_df.head(50).round(4),  # Arrondir à 4 décimales
+                                        best_preds_df.head(50).round(4),  # Round to 4 decimal places (like R)
                                         striped=True,
                                         bordered=True,
                                         hover=True,
@@ -2086,7 +2088,7 @@ def make_app():
                         ], className="mb-4"),
                         html.P([
                             html.Strong(f"Total: "),
-                            f"{len(best_preds_df)} simulations dans le RUN 2 | ",
+                            f"{len(best_preds_df)} simulations in RUN 2 | ",
                             html.Strong("Légende: "),
                             "pred_class: 0=Simulé, 1=Réel"
                         ], className="text-muted")
@@ -2094,14 +2096,14 @@ def make_app():
                 else:
                     children.extend([
                         html.Hr(className="my-4"),
-                        html.Div("Aucune prédiction RUN 2 disponible. Vérifiez que le RUN 2 a été exécuté.", className="alert alert-warning")
+                        html.Div("No RUN 2 prediction available. Check that the RUN 2 has been executed.", className="alert alert-warning")
                     ])
                 
                 return html.Div(children)
 
 
             elif tab == "tab-tree":
-                # Extraire le nom de l'arbre depuis l'URL
+                # Extract the tree name from the URL
                 tree_name = None
                 if url_search:
                     params = parse_qs(url_search.lstrip('?'))
@@ -2114,22 +2116,22 @@ def make_app():
                             dbc.CardBody([
                                 html.Div([
                                     html.I(className="bi bi-info-circle", style={"fontSize": "48px", "color": "#6c757d"}),
-                                    html.H4("Aucun arbre sélectionné", className="mt-3"),
-                                    html.P("Cliquez sur un arbre dans la liste de gauche pour le visualiser.", 
+                                    html.H4("No tree selected", className="mt-3"),
+                                    html.P("Click on a tree in the list on the left to visualize it.", 
                                            className="text-muted")
                                 ], className="text-center py-5")
                             ])
                         ])
                     ])
                 
-                # Construire le chemin complet
+                # Build the complete path to the tree file
                 p = results_path() / "trees" / tree_name
                 if not p.exists():
                     return html.Div([
-                        dbc.Alert(f"Le fichier d'arbre '{tree_name}' n'existe plus. Chemin: {p}", color="danger")
+                        dbc.Alert(f"The tree file '{tree_name}' no longer exists. Path: {p}", color="danger")
                     ])
                 
-                # Lire le fichier Newick
+                # Read the file Newick
                 raw = p.read_text()
                 
                 content = [
@@ -2137,25 +2139,25 @@ def make_app():
                         dbc.CardHeader([
                             html.H4([
                                 html.I(className="bi bi-file-earmark-text me-2"),
-                                f"Arbre: {p.name}"
+                                f"Tree: {p.name}"
                             ], className="mb-0")
                         ]),
                         dbc.CardBody([
-                            # Informations sur l'arbre
+                            # Tree information
                             dbc.Row([
                                 dbc.Col([
-                                    html.Strong("Nom du fichier: "),
+                                    html.Strong("File name: "),
                                     html.Span(p.name)
                                 ], width=6),
                                 dbc.Col([
-                                    html.Strong("Taille: "),
-                                    html.Span(f"{len(raw)} caractères")
+                                    html.Strong("Size: "),
+                                    html.Span(f"{len(raw)} characters")
                                 ], width=6),
                             ], className="mb-3"),
-                            
-                            # Bouton de téléchargement
+
+                            # Download button
                             dbc.Button(
-                                [html.I(className="bi bi-download me-2"), "Télécharger l'arbre"],
+                                [html.I(className="bi bi-download me-2"), "Download tree file"],
                                 href=f"/download-tree/{p.name}",
                                 color="primary",
                                 size="sm",
@@ -2163,8 +2165,8 @@ def make_app():
                                 className="mb-3"
                             ),
                             
-                            # Format Newick
-                            html.H5("Format Newick:", className="mt-3"),
+                            # Newick Format display
+                            html.H5("Newick Format:", className="mt-3"),
                             dbc.Card([
                                 dbc.CardBody([
                                     html.Pre(
@@ -2185,13 +2187,13 @@ def make_app():
                     ], className="mb-3")
                 ]
                 
-                # Visualisation de l'arbre avec Bio.Phylo et matplotlib
+                # Visualization of the tree with Bio.Phylo and matplotlib
                 if HAS_PHYLO:
                     try:
                         tree = Phylo.read(str(p), "newick")
                         n_leaves = len(tree.get_terminals())
                         
-                        # Style amélioré avec matplotlib
+                        # Improved style with matplotlib
                         try:
                             plt.style.use('seaborn-v0_8-whitegrid')
                         except:
@@ -2228,14 +2230,14 @@ def make_app():
                                 dbc.CardHeader([
                                     html.H5([
                                         html.I(className="bi bi-diagram-3 me-2"),
-                                        "Visualisation de l'arbre phylogénétique"
+                                        "Visualization of the phylogenetic tree"
                                     ], className="mb-0")
                                 ]),
                                 dbc.CardBody([
                                     dbc.Alert([
-                                        html.Strong(f"Nombre de feuilles: {n_leaves}"),
+                                        html.Strong(f"Number of leaves: {n_leaves}"),
                                         html.Br(),
-                                        html.Small("Visualisation avec Bio.Phylo et matplotlib", className="text-muted")
+                                        html.Small("Visualization with Bio.Phylo and matplotlib", className="text-muted")
                                     ], color="info", className="mb-3"),
                                     html.Img(
                                         src="data:image/png;base64," + encoded,
@@ -2252,16 +2254,16 @@ def make_app():
                     except Exception as e:
                         content.append(
                             dbc.Alert([
-                                html.Strong("Erreur de visualisation: "),
+                                html.Strong("Visualization error: "),
                                 str(e)
                             ], color="warning")
                         )
                 else:
                     content.append(
                         dbc.Alert([
-                            html.Strong("Visualisation non disponible"),
+                            html.Strong("Visualization not available"),
                             html.Br(),
-                            "Installez biopython et matplotlib pour activer la visualisation des arbres. "
+                            "Install biopython and matplotlib to enable tree visualization. "
                         ], color="info")
                     )
                 
@@ -2272,20 +2274,20 @@ def make_app():
                 if not lf.exists():
                     return dbc.Alert([
                         html.I(className="bi bi-exclamation-triangle me-2"),
-                        "Aucun fichier de logs trouvé (logs/pipeline_log.csv)"
+                        "No log file found (logs/pipeline_log.csv)"
                     ], color="warning")
                 
                 try:
-                    # Lire et parser le CSV
+                    # Read and parse the CSV
                     df_logs = pd.read_csv(lf)
                     
                     if df_logs.empty:
-                        return dbc.Alert("Le fichier de logs est vide.", color="info")
+                        return dbc.Alert("The log file is empty.", color="info")
                     
-                    # Inverser l'ordre pour voir les logs les plus récents en premier
+                    # Reverse the order to see the most recent logs first
                     df_logs = df_logs.iloc[::-1]
                     
-                    # Formater la durée en minutes et secondes si c'est en secondes
+                    # Format the duration in minutes and seconds if it’s in seconds
                     if "duration" in df_logs.columns:
                         def format_duration(seconds):
                             try:
@@ -2301,24 +2303,24 @@ def make_app():
                         
                         df_logs["duration"] = df_logs["duration"].apply(format_duration)
                     
-                    # Limiter à 100 dernières entrées
+                    # Limit to 100 last entries
                     display_df = df_logs.head(100)
 
                     def parse_args(val):
                         if pd.isna(val):
                             return None
                         s = str(val)
-                        # La colonne args est souvent un repr() de dict python
+                        # The args column is often a repr() of dict python
                         try:
                             return ast.literal_eval(s)
                         except Exception:
-                            # Certains logs contiennent des objets non-littéraux (ex: <function ...>)
+                            # Some logs contain non-literal objects (ex: <function ...>)
                             try:
                                 s2 = re.sub(r"<function[^>]*>", "'<function>'", s)
                                 return ast.literal_eval(s2)
                             except Exception:
                                 pass
-                            # fallback: essayer json direct
+                            # fallback: try direct json parsing
                             try:
                                 return json.loads(s)
                             except Exception:
@@ -2348,12 +2350,12 @@ def make_app():
                         args_obj = parse_args(raw_args)
                         args_pretty = pretty_json(args_obj)
 
-                        # Extraire une "commande" si possible
+                        # Extract a "command" if possible
                         cmd = None
                         if isinstance(args_obj, dict):
                             cmd = args_obj.get("command") or args_obj.get("cmd")
                         if not cmd:
-                            # fallback si args non parseable: extraire depuis la string
+                            # fallback if args not parseable: extract from the string
                             try:
                                 m = re.search(r"['\"]command['\"]\s*:\s*['\"]([^'\"]+)['\"]", str(raw_args))
                                 if m:
@@ -2362,10 +2364,11 @@ def make_app():
                                 pass
 
                         def build_cmdline(obj, raw) -> str:
-                            """Construit une pseudo ligne de commande lisible."""
+                            """Build a pseudo readable command line."""
                             if isinstance(obj, dict):
                                 parts = [str(obj.get("command") or obj.get("cmd") or "")]
-                                # ordre préférentiel
+
+                                # preferred order of keys
                                 preferred = ["yaml", "config", "real_align", "sim_align", "align", "tree", "output", "threshold", "tools", "two_iterations", "no_progress"]
                                 keys = [k for k in preferred if k in obj] + [k for k in obj.keys() if k not in preferred and k not in ("command", "cmd", "func")]
                                 for k in keys:
@@ -2380,10 +2383,11 @@ def make_app():
                                         parts.append(flag)
                                         parts.append(str(v))
                                 line = " ".join([p for p in parts if p])
-                                return line.strip() or "(non disponible)"
-                            # si c'est une string, retourner la version brute (raccourcie)
+                                return line.strip() or "(not available)"
+                            
+                            # if it's a string, return the raw version (abbreviated)
                             s = str(raw)
-                            return (s[:400] + (" ..." if len(s) > 400 else "")) if s else "(non disponible)"
+                            return (s[:400] + (" ..." if len(s) > 400 else "")) if s else "(not available)"
 
                         cmdline = build_cmdline(args_obj, raw_args)
 
@@ -2472,13 +2476,13 @@ def make_app():
                             dbc.CardHeader([
                                 html.H4([
                                     html.I(className="bi bi-clock-history me-2"),
-                                    "Historique du Pipeline"
+                                    "Pipeline history logs"
                                 ], className="mb-0")
                             ]),
                             dbc.CardBody([
                                 dbc.Alert([
-                                    html.Strong(f"Total d'entrées: {len(df_logs)} | "),
-                                    f"Affichage des {min(100, len(df_logs))} plus récentes"
+                                    html.Strong(f"Total admissions: {len(df_logs)} | "),
+                                    f"Display of the most recent {min(100, len(df_logs))} entries."
                                 ], color="info", className="mb-3"),
 
                                 dbc.Accordion(
@@ -2490,7 +2494,7 @@ def make_app():
                                 
                                 html.Hr(),
                                 dbc.Button(
-                                    [html.I(className="bi bi-download me-2"), "Télécharger les logs complets"],
+                                    [html.I(className="bi bi-download me-2"), "Download the complete logs (CSV)"],
                                     color="secondary",
                                     size="sm",
                                     href="/download-results/logs/pipeline_log.csv",
@@ -2502,7 +2506,7 @@ def make_app():
                     
                 except Exception as e:
                     return dbc.Alert([
-                        html.Strong("Erreur lors du chargement des logs: "),
+                        html.Strong("Error loading logs: "),
                         str(e)
                     ], color="danger")
 
@@ -2511,14 +2515,14 @@ def make_app():
         except Exception as e:
             return html.Div("Error rendering tab: " + str(e) + "\n" + traceback.format_exc())
 
-    # Callback pour gérer l'affichage des plots avec/sans outliers
+    # Callback to manage the display of plots with/without outliers
     @app.callback(
         Output("sim-plots-container", "children"),
         Input("outlier-toggle", "value"),
         Input("interval-refresh", "n_intervals"),
     )
     def update_sim_plots(remove_outliers, _):
-        """Met à jour les plots de simulation avec ou sans outliers"""
+        """Updates the simulation plots with or without outliers"""
         metrics_file = results_path() / "metrics_results" / "mpd_results.csv"
         if not metrics_file.exists():
             return html.Div("No metrics file found at results/metrics_results/mpd_results.csv")
@@ -2527,7 +2531,7 @@ def make_app():
         if df.empty:
             return html.Div("Metrics file exists but could not be read or is empty.")
         
-        # Filtrer les outliers si demandé (méthode IQR)
+        # Filter the outliers if requested (IQR method)
         if remove_outliers and "MPD" in df.columns:
             total_count = len(df)
             Q1 = df["MPD"].quantile(0.25)
@@ -2542,23 +2546,23 @@ def make_app():
             
             outlier_info = dbc.Alert([
                 html.I(className="bi bi-info-circle me-2"),
-                f"Outliers masqués: {num_outliers} points ({num_outliers/total_count*100:.1f}%) "
-                f"en dehors de [{lower_bound:.3f}, {upper_bound:.3f}]"
+                f"Masked outliers: {num_outliers} points ({num_outliers/total_count*100:.1f}%) "
+                f"outside [{lower_bound:.3f}, {upper_bound:.3f}]"
             ], color="info", className="mb-3")
         else:
             outlier_info = html.Div()
         
         # Histogramme MPD
         fig_hist = px.histogram(
-            df, x="MPD", nbins=40, title="MPD – Histogramme",
+            df, x="MPD", nbins=40, title="MPD – Histogram",
             marginal="box",
             template="plotly_white"
         )
         fig_hist.update_layout(height=500)
 
-        # Courbe de distribution (KDE)
+        # Distribution curve (KDE)
         fig_kde = px.density_contour(
-            df, x="MPD", marginal_y="violin", title="MPD – Distribution KDE",
+            df, x="MPD", marginal_y="violin", title="MPD – KDE Distribution Curve",
             template="plotly_white"
         )
         fig_kde.update_layout(height=500)
@@ -2578,29 +2582,29 @@ def make_app():
             dcc.Graph(figure=fig_scatter, id="mpd-scatter")
         ])
 
-    # Callback pour afficher les détails du classificateur sélectionné
+    # Callback to display the details of the selected classifier
     @app.callback(
         Output("classifier-details", "children"),
         Input("classifier-dropdown-tab", "value"),
         prevent_initial_call=False
     )
     def display_classifier_details(selected_classifier):
-        """Affiche les courbes ROC et learning curves pour le classificateur sélectionné"""
+        """Displays ROC curves and learning curves for the selected classifier"""
         if not selected_classifier:
-            return html.Div("Sélectionnez un classificateur pour voir les détails.")
+            return html.Div("Select a classifier to see details.")
         
         try:
-            # Créer les courbes ROC
+            # Create the ROC curves
             fig_roc = create_roc_curves_plotly(selected_classifier)
             
-            # Créer les courbes d'apprentissage
+            # Create the learning curves
             fig_learning = create_learning_curves_plotly(selected_classifier)
             
-            # Retourner un seul div avec un ID unique et une hauteur fixe
+            # Return a single div with a unique ID and fixed height
             return html.Div([
                 dbc.Row([
                     dbc.Col([
-                        html.H5(f"Courbes ROC - {selected_classifier}", className="text-center mb-3"),
+                        html.H5(f"ROC curves - {selected_classifier}", className="text-center mb-3"),
                         html.Div([
                             dcc.Graph(
                                 id=f"roc-graph-{selected_classifier}",
@@ -2611,7 +2615,7 @@ def make_app():
                         ], style={'height': '500px'}),
                     ], width=6),
                     dbc.Col([
-                        html.H5(f"Courbes d'apprentissage - {selected_classifier}", className="text-center mb-3"),
+                        html.H5(f"Learning curves - {selected_classifier}", className="text-center mb-3"),
                         html.Div([
                             dcc.Graph(
                                 id=f"learning-graph-{selected_classifier}",
@@ -2625,7 +2629,7 @@ def make_app():
             ], id=f"classif-details-container-{selected_classifier}", style={'minHeight': '650px', 'maxHeight': '650px'})
         except Exception as e:
             return html.Div([
-                html.Div(f"Erreur lors du chargement des détails pour {selected_classifier}: {str(e)}", className="alert alert-danger"),
+                html.Div(f"Error loading details for {selected_classifier}: {str(e)}", className="alert alert-danger"),
                 html.Pre(traceback.format_exc(), style={"fontSize": "10px"})
             ], id=f"error-container-{selected_classifier}")
 
@@ -2639,8 +2643,8 @@ def make_app():
 
     def _safe_results_path(rel_path: str) -> Path | None:
         """
-        Construit un chemin sûr sous results/ (protège contre ..).
-        Retourne None si le chemin sort de results/.
+        Builds a safe path under results/ (protects against ..).
+        Returns None if the path exits from results/.
         """
         base = results_path().resolve()
         p = (base / rel_path).resolve()
@@ -2662,7 +2666,8 @@ def make_app():
         p = _safe_results_path(relpath)
         if p is None or (not p.exists()) or p.is_dir():
             return flask.abort(404)
-        # Affichage texte simple (limite taille)
+        
+        # Simple text display (size limit)
         try:
             size = p.stat().st_size
             max_bytes = 200_000
@@ -2704,22 +2709,22 @@ def make_app():
 
 
 def run_dashboard():
-    """Lance le dashboard Dash avec gestion d'erreurs robuste"""
+    """Launch the Dash dashboard with robust error management"""
     try:
         app, server = make_app()
-        print(f"\nDashboard démarré sur http://127.0.0.1:8050")
-        print("Appuyez sur Ctrl+C pour arrêter le serveur\n")
+        print(f"\nDashboard lunched on http://127.0.0.1:8050")
+        print("Press Ctrl+C to stop the server\n")
         
-        # Lancer le serveur avec gestion d'erreurs
+        # Launch the server with error handling
         app.run(debug=True, use_reloader=False)
     except KeyboardInterrupt:
-        print("\nArrêt du dashboard demandé par l'utilisateur (Ctrl+C)")
-        print("Dashboard fermé proprement.")
+        print("\nDashboard shutdown requested by the user (Ctrl+C)")
+        print("Dashboard closed properly.")
     except Exception as e:
-        print(f"\nErreur fatale dans le dashboard: {e}")
+        print(f"\nFatal error in the dashboard: {e}")
         import traceback
         traceback.print_exc()
-        print("\nLe dashboard va se fermer.")
+        print("\nThe dashboard will now close.")
         raise
 
 

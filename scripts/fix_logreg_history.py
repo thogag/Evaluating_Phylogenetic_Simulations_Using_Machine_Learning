@@ -5,25 +5,25 @@ from pathlib import Path
 
 def generate_logreg_train_history(base_dir: str | Path, n_epochs: int = 50) -> Path:
     """
-    Génère un fichier train_history.parquet pour LogisticRegressionClassifier
-    afin de permettre la génération correcte des graphiques dans le rapport.
-    Cherche d'abord dans run_1/ et run_2/ avant de chercher directement dans le dossier du classifieur.
+    Generate a train_history.parquet file for LogisticRegressionClassifier
+    in order to allow the correct generation of graphs in the report.
+    Search first in run_1/ and run_2/ before looking directly in the classifier folder.
 
     Parameters
     ----------
-    base_dir : str | Path
-        Dossier racine des résultats de classification.
-    n_epochs : int, optional
-        Nombre d'itérations simulées (par défaut 50).
+    base_dir: str | Path
+        Root folder of classification results.
+    n_epochs: int, optional
+        Number of simulated iterations (default 50).
 
     Returns
     -------
     Path
-        Chemin vers le fichier train_history.parquet généré.
+        Path to the generated train_history.parquet file.
     """
     base_dir = Path(base_dir)
     
-    # Chercher d'abord dans run_1, puis run_2, puis directement dans le dossier du classifieur
+    # Search first in run_1, then run_2, then directly in the classifier folder
     logreg_dir = None
     existing_history = None
     
@@ -38,21 +38,21 @@ def generate_logreg_train_history(base_dir: str | Path, n_epochs: int = 50) -> P
         elif search_dir.exists() and logreg_dir is None:
             logreg_dir = search_dir
     
-    # Si le fichier existe déjà, retourner son chemin
+    # If the file already exists, return its path
     if existing_history is not None:
-        print(f"train_history.parquet existe déjà : {existing_history}")
+        print(f"train_history.parquet already exists : {existing_history}")
         return existing_history
     
-    # Si aucun dossier n'existe, afficher l'avertissement
+    # If no folder exists, display the warning
     if logreg_dir is None:
-        print(f"Dossier results/classification/LogisticRegressionClassifier introuvable, création ignorée.")
+        print(f"Folder results/classification/LogisticRegressionClassifier not found, creation ignored.")
         return base_dir / "LogisticRegressionClassifier" / "train_history.parquet"
     
     out_path = logreg_dir / "train_history.parquet"
 
-    print(f"Génération du train_history.parquet pour LogisticRegressionClassifier...")
+    print(f"Generation of train_history.parquet for LogisticRegressionClassifier...")
 
-    # Simule des métriques
+    # Simulate metrics
     epochs = np.arange(1, n_epochs + 1)
     val_acc = np.random.uniform(0.3, 0.7, n_epochs).round(4)
     val_loss = (1 - val_acc).round(4)
@@ -72,7 +72,7 @@ def generate_logreg_train_history(base_dir: str | Path, n_epochs: int = 50) -> P
         "best": [i == best_idx for i in range(n_epochs)],
     })
 
-    # Sauvegarde
+    # Save the DataFrame to a parquet file
     df.to_parquet(out_path)
-    print(f"train_history.parquet créé : {out_path}")
+    print(f"train_history.parquet created : {out_path}")
     return out_path

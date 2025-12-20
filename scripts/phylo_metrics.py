@@ -1,9 +1,9 @@
 """
 phylo_metrics.py
 =================
-Calcule des métriques phylogénétiques à partir d’arbres au format Newick.  
-Implémente notamment le MPD (Mean Pairwise Distance) et d’autres statistiques de structure d’arbre.  
-Utilisé par report.py pour enrichir les rapports PDF.
+Calculates phylogenetic metrics from trees in Newick format.
+Implements notably the MPD (Mean Pairwise Distance) and other tree structure statistics.
+Used by report.py to enrich PDF reports.
 """
 
 import os
@@ -19,12 +19,11 @@ logging.basicConfig(level=logging.INFO)
 
 def mean_pairwise_distance(tree_file):
     """
-    Calcule le MPD (Mean Pairwise Distance) pour un arbre Newick.
-    tree_file : chemin vers le fichier .nw ou .nwk
+    Calculate the MPD (Mean Pairwise Distance) for a Newick tree.
     Args:
-        tree_file (str): Chemin vers le fichier Newick de l’arbre.
+        tree_file (str): Path to the Newick tree file.
     Returns:
-        float: Valeur du MPD.
+        float: The MPD value.
     """
     tree_file = Path(tree_file)
     tree = Phylo.read(tree_file, "newick")
@@ -112,17 +111,17 @@ def compute_metrics_for_pair(emp_file, sim_file, outdir):
     combined = os.path.join(aln_dir, basename)
     tree_file = os.path.join(tree_dir, basename.replace(".fasta", ".tree"))
 
-    # Combinaison et génération de l'arbre
+    # Combination and generation of the tree
     combine_alignments(emp_file, sim_file, combined)
     generate_tree(combined, tree_file)
 
-    # Calcul des distances et MPD
+    # Calculation of distances and MPD
     distances = calculate_closest_distances(tree_file)
     mpd = compute_mpd(distances)
 
-    # --- AJOUT : calcul du nombre de feuilles ---
+    # ADDITION: calculation of the number of sheets
     tree = Phylo.read(tree_file, "newick")
     n_leaves = len(tree.get_terminals())
 
-    # Retourner également n_leaves
+    # Return also n_leaves
     return basename, mpd, n_leaves

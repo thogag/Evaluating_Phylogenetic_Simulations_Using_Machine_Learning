@@ -76,7 +76,7 @@ The required libraries are:
 - **bpp-popgen**
 
 For detailed installation instructions, see the official guide:  
-https://github.com/BioPP/bpp-documentation.wiki.git
+https://github.com/BioPP/bpp-documentation/wiki/Installation
 
 ## 3.3. Installation
 You can install the project automatically (recommended) or manually.
@@ -129,7 +129,7 @@ pip install -r requirements.txt
 
 - (Optional) Ensure external tools are accessible:
 ```
-which FastTree
+which FastTree       (mv FastTree fasttree)
 which bppseqgen
 ```
 
@@ -137,7 +137,7 @@ which bppseqgen
 The following directory structure illustrates the recommended organization of the project:
 
 ```text
-ApprentiPhylo/
+Evaluating_Phylogenetic_Simulations_Using_Machine_Learning/
 ├── config/
 │   ├── bpp/
 │   ├── yaml/
@@ -152,15 +152,10 @@ ApprentiPhylo/
 │   ├── compute_tree.py
 │   ├── classification.py
 │   ├── analyse_classif.py
-│   ├── analyse_predictions.py
 │   ├── analyse_predictions_plotly.py
 │   ├── phylo_metrics.py
-│   ├── filter_mono.py
-│   ├── visualize_optimal_threshold.py
 │   ├── dashboard.py
-│   ├── report.py
-│   ├── data_description.py
-│   ├── data_description2.py
+│   ├── build_dashboard_dataset.py
 │   └── fix_logreg_history.py
 │
 ├── results/
@@ -168,6 +163,15 @@ ApprentiPhylo/
 │   ├── simulations/
 │   ├── classification/
 │   └── trees/
+│
+├── simulations-classifiers/
+│   ├── src/classifiers/
+│   ├── config/
+│   └── README.md
+│
+├── insatll.sh
+│
+├── requirements.txt
 │
 └── README.md
 ```

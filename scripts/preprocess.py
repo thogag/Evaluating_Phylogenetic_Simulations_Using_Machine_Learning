@@ -1,9 +1,9 @@
 """
 preprocess.py
 ==============
-Module de prétraitement des alignements multiples.  
-Filtre les familles selon leur taille, retire les sites ambigus et les gaps si demandé.  
-Produit des alignements nettoyés prêts pour la simulation ou la reconstruction d’arbres.
+Module for preprocessing multiple sequence alignments.
+Filters families according to their size, removes ambiguous sites and gaps if requested.
+Produces cleaned alignments ready for simulation or tree reconstruction.
 """
 
 from pathlib import Path
@@ -15,7 +15,7 @@ import os
 
 class Preprocess:
     """
-    Classe de prétraitement des alignements multiples.
+    Class for preprocessing multiple sequence alignments.
     """
     def __init__(self, input_dir, output_dir, minseq, maxsites, minsites, alphabet):
         self.input = Path(input_dir)
@@ -37,11 +37,11 @@ class Preprocess:
 
     def remove_outliers(self):
         """
-        Supprime les fichiers d’alignement qui ne respectent pas les critères définis.
+        Removes alignment files that do not meet the defined criteria.
         Args:
             None
         Returns:
-            list: Liste des fichiers conservés après le filtrage.
+            list: List of files retained after filtering.
         """
         files = [f for f in self.input.iterdir() if f.suffix in (".aln", ".fasta")]
 
@@ -79,9 +79,9 @@ class Preprocess:
 
     def write_clean_file(self, filename):
         """
-        Ecrit un fichier d’alignement nettoyé sans descriptions.
+        Writes a cleaned alignment file without descriptions.
         Args:
-            filename (Path): Chemin vers le fichier d’alignement à nettoyer.
+            filename (Path): Path to the alignment file to clean.
         Returns:
             None
         """
@@ -93,7 +93,7 @@ class Preprocess:
 
     def preprocessing(self):
         """
-        Lance le prétraitement complet : suppression des outliers et écriture des fichiers nettoyés.
+        Runs the complete preprocessing: removes outliers and writes cleaned files.
         Args:
             None
         Returns:
@@ -107,11 +107,11 @@ class Preprocess:
 
     def gaps_seq(self, filename):
         """
-        Identifie les positions avec des gaps dans un alignement.
+        Identifies positions with gaps in an alignment.
         Args:
-            filename (str): Nom du fichier d’alignement.
+            filename (str): Name of the alignment file.
         Returns:
-            list: Liste indiquant les positions avec gaps (1) ou sans gaps (0).
+            list: List indicating positions with gaps (1) or without gaps (0).
         """
         file_path = Path(filename)
         if not file_path.is_absolute():
@@ -126,7 +126,7 @@ class Preprocess:
 
     def remove_gaps(self):
         """
-        Retire les sites contenant des gaps des alignements nettoyés.
+        Removes sites containing gaps from cleaned alignments.
         Args:
             None
         Returns:
@@ -165,11 +165,11 @@ class Preprocess:
 
     def ambig_in_align(self, filepath):
         """
-        Identifie les positions ambiguës dans un alignement.
+        Identifies ambiguous positions in an alignment.
         Args:
-            filepath (Path): Chemin vers le fichier d’alignement.
+            filepath (Path): Path to the alignment file.
         Returns:
-            list: Liste indiquant les positions ambiguës (1) ou non (0).
+            list: List indicating ambiguous positions (1) or not (0).
         """
         for i, record in enumerate(SeqIO.parse(filepath, 'fasta')):
             if i == 0:
@@ -181,10 +181,10 @@ class Preprocess:
 
     def remove_ambig_sites(self, where):
         """
-        Retire les sites ambigus des alignements nettoyés ou sans gaps.
+        Removes ambiguous sites from cleaned or gapless alignments.
         Args:
-            where (str): 'gapless' pour les alignements sans gaps, 'clean'
-                          pour les alignements nettoyés.
+            where (str): 'gapless' for gapless alignments, 'clean'
+                  for cleaned alignments.
         Returns:
             None
         """

@@ -35,7 +35,7 @@ from phylo_metrics import compute_metrics_for_pair
 logging.basicConfig(level=logging.INFO)
 
 
-# === YAML CONFIG LOADING ===
+# AML CONFIG LOADING AND VALIDATION
 def load_yaml_config(yaml_path):
     """Load configuration from YAML file."""
     try:
@@ -87,7 +87,7 @@ def apply_yaml_config(args, config, command):
         setattr(args, key.replace('-', '_'), value)
 
 
-# === LOGGING ===
+# LOGGING
 def log_step(step_name, args_dict, status, start_time):
     log_dir = Path("logs")
     log_dir.mkdir(exist_ok=True)
@@ -107,7 +107,7 @@ def log_step(step_name, args_dict, status, start_time):
         })
 
 
-# === HELPER FUNCTIONS ===
+# HELPER FUNCTIONS
 def find_default_bpp_config(alphabet="aa"):
     """
     Find default BPP configuration file in backup directory or project root.
@@ -182,7 +182,7 @@ def find_default_bpp_config(alphabet="aa"):
     return None
 
 
-# === SIMULATION ===
+# SIMULATION
 def simulate_cmd(args):
     global_start = time.time()
 
@@ -246,7 +246,7 @@ def simulate_cmd(args):
         raise
 
 
-# === METRICS ===
+# METRICS
 def run_metrics(args):
     emp_dir = os.path.abspath(args.empirical)
     sim_dir = os.path.abspath(args.simulation)
@@ -297,7 +297,7 @@ def run_metrics(args):
     logging.info(f"MPD results written to: {outfile}")
 
 
-# === CLASSIFICATION ===
+# CLASSIFICATION
 def classify_cmd(args):
     start = time.time()
 
@@ -386,7 +386,7 @@ def classify_cmd(args):
         try:
             generate_plotly_plots()
         except Exception as e:
-            print(f"⚠️  Warning: Could not generate Plotly plots: {e}")
+            print(f"Warning: Could not generate Plotly plots: {e}")
 
         # Optional post-processing (only if user requests a report)
         if args.report_output:
@@ -409,13 +409,13 @@ def classify_cmd(args):
         raise
 
 
-# === MAIN ENTRYPOINT ===
+# MAIN ENTRYPOINT
 def main():
     parser = argparse.ArgumentParser(description="Unified bioinformatics pipeline.")
 
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    # --- SIMULATE ---
+    # SIMULATE
     p_sim = subparsers.add_parser("simulate", help="Run simulation pipeline")
     p_sim.add_argument("--yaml", type=str, help="Path to YAML config file")
     p_sim.add_argument("--pre-input", required=False)
@@ -434,7 +434,7 @@ def main():
     p_sim.set_defaults(func=simulate_cmd)
 
 
-    # --- METRICS ---
+    # METRICS
     p_met = subparsers.add_parser("metrics", help="Compute MPD between real and simulated sequences")
     p_met.add_argument("--empirical", help="Empirical FASTA directory")
     p_met.add_argument("--simulation", help="Simulated FASTA directory")
@@ -443,7 +443,7 @@ def main():
     p_met.set_defaults(func=run_metrics)
 
 
-    # --- CLASSIFY ---
+    # CLASSIFY
     p_cls = subparsers.add_parser("classify", help="Run classification pipeline")
     p_cls.add_argument("--yaml", type=str, help="Path to YAML config file")
     p_cls.add_argument("--real-align", required=False, default=None)
@@ -464,7 +464,7 @@ def main():
                        help="Alphabet for run2 simulation")
     p_cls.set_defaults(func=classify_cmd)
     
-    # --- Visualisation Dashboard ---
+    # Visualisation Dashboard
     p_dash = subparsers.add_parser("visualisation", help="Launch the Dash dashboard")
     p_dash.set_defaults(func=lambda args: run_dashboard())
 
@@ -515,9 +515,9 @@ if __name__ == "__main__":
     main()
 
 
-# === COMMANDES EXEMPLES (TEST QUICK-START) ===
+# COMMANDES EXEMPLES (TEST QUICK-START)
 """
-# --- AVEC YAML ---
+# --- WITH YAML ---
 python3 scripts/main.py simulate --yaml config/yaml/simulate.yaml
 python3 scripts/main.py classify --yaml config/yaml/classify.yaml
 python3 scripts/main.py classify --yaml config/yaml/classify_full.yaml

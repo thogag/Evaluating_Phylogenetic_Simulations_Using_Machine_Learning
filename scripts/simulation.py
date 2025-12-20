@@ -1,9 +1,9 @@
 """
 simulation.py
 ==============
-Module principal pour la simulation d’alignements.  
-Permet la simulation phylogénétique via Bio++ (BPP).  
-Les résultats sont enregistrés dans un dossier dédié et peuvent être accompagnés d’un rapport PDF.
+Main module for alignments simulation.  
+Allows phylogenetic simulation via Bio++ (BPP).  
+The results are saved in a dedicated folder and can be accompanied by a PDF report.
 """
 
 from pathlib import Path
@@ -18,13 +18,13 @@ from tqdm import tqdm
 
 class BppSimulator:
     """
-    Simulation basée sur bppseqgen.
+    Simulation based on bppseqgen.
     Attrs:
-        align (str): Dossier des alignements d’entrée.
-        tree (str): Dossier des arbres phylogénétiques.
-        config (str): Fichier de configuration pour bppseqgen.
-        output (str): Dossier de sortie pour les alignements simulés.
-        ext_rate (float, optional): Taux d’extension des gaps.
+        Align (str): Folder of input alignments.
+        Tree (str): File of phylogenetic trees.
+        Config (str): Configuration file for bppseqgen.
+        Output (str): Output folder for simulated alignments.
+        Ext_rate (float, optional): Gap extension rate.
     """
 
     def __init__(self, align, tree, config, output, ext_rate=None):
@@ -35,7 +35,7 @@ class BppSimulator:
         self.ext_rate = ext_rate
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
-        # Lecture du fichier de configuration
+        # Reading the configuration file
         with open(self.config, 'r') as f:
             rconfig = f.read()
 
@@ -43,15 +43,15 @@ class BppSimulator:
         self.macros = pat.findall(rconfig)
         for kw in ["IN_SEQ", "TREE", "OUT_SEQ"]:
             if kw not in self.macros:
-                raise ValueError(f"Macro {kw} manquante dans {self.config}")
+                raise ValueError(f"Macro {kw} missing in {self.config}")
 
     def pick_longer_alignment(self, align):
         """
-        Choisit un alignement plus long que celui fourni, sinon renvoie l'original.
+        Selects an alignment longer than the one provided, otherwise returns the original.
         Args:
-            align (Path): Chemin vers l’alignement de référence.
+            align (Path): Path to the reference alignment.
         Returns:
-            choice (Path): Chemin vers l’alignement choisi.
+            choice (Path): Path to the selected alignment.
         """
         data1_len = len(next(SeqIO.parse(align, "fasta")).seq)
         candidates = [
@@ -62,7 +62,7 @@ class BppSimulator:
 
     def simulate(self):
         """
-        Lance les simulations d’alignements avec bppseqgen à partir des alignements propres.
+        Runs alignment simulations with bppseqgen from clean alignments.
         Args:
             None
         Returns:

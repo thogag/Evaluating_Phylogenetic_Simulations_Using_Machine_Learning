@@ -4,6 +4,7 @@ from pathlib import Path
 from fpdf import FPDF
 import shutil
 import numpy as np
+from sklearn.metrics import roc_curve, auc
 
 
 def load_and_concat_parquets(base_dir, classifiers, filename):
@@ -16,7 +17,8 @@ def load_and_concat_parquets(base_dir, classifiers, filename):
     dfs = []
     for clf in classifiers:
         found_in_runs = False
-        # Chercher dans run_1 et run_2 - charger les deux s'ils existent
+        # Search in run_1 and run_2 - load both if they exist
+
         for run_dir in ["run_1", "run_2"]:
             path = base_dir / run_dir / clf / filename
             if path.exists():
@@ -28,13 +30,14 @@ def load_and_concat_parquets(base_dir, classifiers, filename):
                     df["run"] = run_dir
                 dfs.append(df)
                 found_in_runs = True
-                # Copier aussi vers le dossier du classifieur pour compatibilité (seulement depuis run_1 pour éviter d'écraser)
+
+                # Copy also to the folder of the classifier for compatibility (only from run_1 to avoid overwriting)
                 if run_dir == "run_1":
                     clf_dir = base_dir / clf
                     clf_dir.mkdir(exist_ok=True)
                     shutil.copy(path, clf_dir / filename)
         
-        # Si pas trouvé dans run_1/run_2, chercher directement dans le dossier du classifieur
+        # If not found in RUN1/RUN2, search directly in the classifier folder
         if not found_in_runs:
             path = base_dir / clf / filename
             if path.exists():
@@ -44,11 +47,11 @@ def load_and_concat_parquets(base_dir, classifiers, filename):
                     df["run"] = "unknown"
                 dfs.append(df)
             else:
-                print(f"Fichier manquant : {base_dir}/(run_1|run_2)/{clf}/{filename}")
+                print(f"Missing file : {base_dir}/(run_1|run_2)/{clf}/{filename}")
     if dfs:
         return pd.concat(dfs, ignore_index=True)
     else:
-        return pd.DataFrame()  # dataframe vide
+        return pd.DataFrame()  # Empty dataframe 
 
 
 def plot_learning_curves(df, output_dir):
@@ -61,20 +64,20 @@ def plot_learning_curves(df, output_dir):
     output_dir.mkdir(parents=True, exist_ok=True)
     plots = []
 
-    # Vérifier si le DataFrame est vide ou n'a pas la colonne "classifier"
+    # Check if the DataFrame is empty or does not have the "classifier" column
     if df.empty or "classifier" not in df.columns:
-        print("Aucune donnée d'entraînement disponible pour générer les courbes d'apprentissage.")
+        print("No training data available to generate the learning curves.")
         return plots
 
-    # Détecter les colonnes de perte
+    # Detect loss columns
     possible_train_loss = [c for c in df.columns if "loss" in c.lower() and "val" not in c.lower()]
     possible_val_loss = [c for c in df.columns if "val" in c.lower() and "loss" in c.lower()]
     
     if not possible_train_loss:
-        print("Pas de colonne de loss trouvée dans les données.")
+        print("No loss column found in the data. Learning curves cannot be generated.")
         return plots
     
-    # Calculer le max de toutes les pertes pour avoir la même échelle
+    # Calculate the max of all losses to have the same scale
     max_loss = 0
     loss_cols = possible_train_loss + possible_val_loss
     for col in loss_cols:
@@ -83,19 +86,20 @@ def plot_learning_curves(df, output_dir):
             if pd.notna(col_max) and col_max > 0:
                 max_loss = max(max_loss, col_max)
     
-    # Si max_loss est toujours 0, utiliser 1.0 comme valeur par défaut
+    # If max_loss is always 0, use 1.0 as default
     if max_loss == 0:
         max_loss = 1.0
 
     train_loss_col = possible_train_loss[0]
     val_loss_col = possible_val_loss[0] if possible_val_loss else None
 
-    # Grouper par classifier et run pour créer des courbes séparées
+    # Group by classify and run to create separate curves
     has_run_column = "run" in df.columns
     
     for clf, subdf in df.groupby("classifier"):
         if has_run_column:
-            # Créer une courbe par run
+            # Create a curve per run
+
             for run_name, run_subdf in subdf.groupby("run"):
                 if "epoch" not in run_subdf.columns:
                     continue
@@ -109,10 +113,10 @@ def plot_learning_curves(df, output_dir):
                 if val_loss_col and val_loss_col in grouped.columns:
                     plt.plot(grouped.index, grouped[val_loss_col], label=f"{val_loss_col}", linewidth=2)
                 
-                # Utiliser la même échelle pour toutes les courbes
-                plt.ylim(0, max_loss * 1.05)  # 5% de marge en haut
+                # Use the same scale for all curves
+                plt.ylim(0, max_loss * 1.05)  # 5% margin at the top
                 
-                # Formater le label du run
+                # Format the run label
                 if run_name == "run_1":
                     run_label = "Run 1"
                 elif run_name == "run_2":
@@ -134,9 +138,10 @@ def plot_learning_curves(df, output_dir):
                 plt.close()
                 plots.append(plot_path)
         else:
-            # Pas de colonne run, créer une seule courbe
+            # No run column, create a single curve per classifier
+            
             if "epoch" not in subdf.columns:
-                print(f"Pas de colonne 'epoch' dans {clf}, courbe ignorée.")
+                print(f"No 'epoch' column in {clf}, curve ignored.")
                 continue
             
             plt.figure()
@@ -148,10 +153,10 @@ def plot_learning_curves(df, output_dir):
             if val_loss_col and val_loss_col in grouped.columns:
                 plt.plot(grouped.index, grouped[val_loss_col], label=f"{val_loss_col}", linewidth=2)
             
-            # Utiliser la même échelle pour toutes les courbes
-            plt.ylim(0, max_loss * 1.05)  # 5% de marge en haut
+            # Use the same scale for all curves
+            plt.ylim(0, max_loss * 1.05)  # 5% margin at the top
             
-            plt.title(f"Courbe d'apprentissage - {clf}")
+            plt.title(f"Learning curve - {clf}")
             plt.xlabel("Epoch")
             plt.ylabel("Loss")
             plt.legend()
@@ -167,8 +172,8 @@ def plot_learning_curves(df, output_dir):
 
 def plot_roc_curves(base_dir, output_dir):
     """
-    Génère les courbes ROC à partir des fichiers CSV exportés par le pipeline,
-    ou calcule les courbes ROC à partir des fichiers best_preds.parquet si les CSV n'existent pas.
+    Generate the ROC curves from the CSV files exported by the pipeline,
+    or calculates the ROC curves from the best_preds.parquet files if the CSV does not exist.
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     plots = []
@@ -181,7 +186,7 @@ def plot_roc_curves(base_dir, output_dir):
         "LogisticRegressionClassifier"
     ]
     
-    # D'abord, chercher les fichiers ROC CSV existants
+    # First, search for the existing ROC CSV files
     roc_csv_found = set()
     for run_dir in ["run_1", "run_2"]:
         roc_dir = base_dir / run_dir / "roc_data"
@@ -207,7 +212,7 @@ def plot_roc_curves(base_dir, output_dir):
                 plt.legend()
                 plt.grid(True, alpha=0.3)
                 
-                # Calculer l'AUC si possible
+                # Calculate the AUC if possible
                 if "tpr" in df.columns and "fpr" in df.columns:
                     try:
                         from sklearn.metrics import auc
@@ -222,13 +227,14 @@ def plot_roc_curves(base_dir, output_dir):
                 plt.close()
                 plots.append(plot_path)
             except Exception as e:
-                print(f"Erreur lors de la génération de la courbe ROC pour {roc_file}: {e}")
+                print(f"Error during the generation of the ROC curve for {roc_file}: {e}")
                 continue
     
-    # Ensuite, calculer les courbes ROC à partir de best_preds.parquet pour les classifieurs manquants
+    # Next, calculate the ROC curves from best_preds.parquet for the missing classifiers
     for classifier in classifiers:
         for run_dir in ["run_1", "run_2"]:
-            # Skip si on a déjà un CSV ROC pour ce classifieur
+
+            # Skip if we already have a CSV ROC for this classifier
             if (classifier, run_dir) in roc_csv_found:
                 continue
             
@@ -242,14 +248,14 @@ def plot_roc_curves(base_dir, output_dir):
                 if preds_df.empty:
                     continue
                 
-                # Identifier les colonnes de probabilité et de label
+                # Identify the probability and label columns
                 prob_col = None
                 if "prob_real" in preds_df.columns:
                     prob_col = "prob_real"
                 elif "prob" in preds_df.columns:
                     prob_col = "prob"
                 else:
-                    print(f"Pas de colonne de probabilité trouvée pour {classifier} ({run_dir})")
+                    print(f"No probability column found for {classifier} ({run_dir})")
                     continue
                 
                 label_col = None
@@ -258,32 +264,30 @@ def plot_roc_curves(base_dir, output_dir):
                 elif "true_label" in preds_df.columns:
                     label_col = "true_label"
                 else:
-                    print(f"Pas de colonne de label trouvée pour {classifier} ({run_dir})")
+                    print(f"No label column found for {classifier} ({run_dir})")
                     continue
                 
-                # Extraire les données
+                # Extract data
                 y_score = preds_df[prob_col].values
                 y_true = preds_df[label_col].values
                 
-                # Vérifier qu'on a les deux classes
+                # Check that we have both classes
                 unique_labels = np.unique(y_true)
                 if len(unique_labels) < 2:
-                    print(f"Seulement {len(unique_labels)} classe(s) trouvée(s) pour {classifier} ({run_dir}), impossible de calculer ROC")
+                    print(f"Only {len(unique_labels)} class(s) found to {classifier} ({run_dir}), unable to compute ROC")
                     continue
                 
-                # Calculer la courbe ROC
-                from sklearn.metrics import roc_curve, auc
-                # pos_label=1 pour LABEL_SIMULATED (selon le code du pipeline)
+                # Calculate the ROC curve, pos_label=1 for LABEL_SIMULATED (according to the pipeline code)
                 fpr, tpr, thresholds = roc_curve(y_true, y_score, pos_label=1)
                 
-                # Ajouter le point (0,0) pour complétude
+                # Add the point (0,0) for completeness
                 fpr = np.concatenate([[0.0], fpr])
-                tpr = np.concatenate([[0.0], tpr])
+                tpr = np.concatenate([[0.0], tpr ])
                 
-                # Calculer l'AUC
+                # Calculate the AUC
                 auc_score = auc(fpr, tpr)
                 
-                # Générer le plot
+                # Generate the plot
                 plt.figure(figsize=(8, 6))
                 plt.plot(fpr, tpr, linewidth=2, label=f"{classifier} ({run_dir})")
                 plt.plot([0, 1], [0, 1], 'k--', linewidth=1, label="Random")
@@ -300,17 +304,17 @@ def plot_roc_curves(base_dir, output_dir):
                 plt.close()
                 plots.append(plot_path)
                 
-                print(f"Courbe ROC générée pour {classifier} ({run_dir}) à partir de best_preds.parquet")
+                print(f"ROC curve generated to {classifier} ({run_dir}) from best_preds.parquet")
                 
             except Exception as e:
-                print(f"Erreur lors de la génération de la courbe ROC pour {classifier} ({run_dir}): {e}")
+                print(f"Error during the generation of the ROC curve for {classifier} ({run_dir}): {e}")
                 continue
     
     if not plots:
-        print("Aucune courbe ROC disponible.")
+        print("No ROC curve available.")
     else:
-        print(f"{len(plots)} courbe(s) ROC générée(s).")
-    
+        print(f"{len(plots)} ROC curve(s) generated.")
+
     return plots
 
 
@@ -326,35 +330,35 @@ def generate_pdf_report(train_df, pred_df, plots, output_pdf):
     pdf.add_page()
 
     def safe_text(text: str) -> str:
-        """Convertit le texte en latin-1 compatible."""
+        """Converts the text to Latin-1 compatible."""
         return text.encode("latin-1", "replace").decode("latin-1")
 
-    # Titre
+    # Title
     pdf.set_font("Helvetica", "B", 16)
-    pdf.cell(0, 10, safe_text("Rapport de classification"), ln=True, align="C")
+    pdf.cell(0, 10, safe_text("Classification report"), ln=True, align="C")
     pdf.ln(10)
 
     # Section : Train history
     pdf.set_font("Helvetica", "B", 12)
-    pdf.cell(0, 10, safe_text("Aperçu des données d'entraînement :"), ln=True)
+    pdf.cell(0, 10, safe_text("Overview of training data :"), ln=True)
     pdf.set_font("Helvetica", size=10)
     if train_df.empty:
-        pdf.multi_cell(0, 5, safe_text("Aucune donnée d'entraînement disponible."))
+        pdf.multi_cell(0, 5, safe_text("No training data available."))
     else:
         pdf.multi_cell(0, 5, safe_text(train_df.head().to_string(index=False)))
     pdf.ln(8)
 
     # Section : Best predictions
     pdf.set_font("Helvetica", "B", 12)
-    pdf.cell(0, 10, safe_text("Aperçu des meilleures prédictions :"), ln=True)
+    pdf.cell(0, 10, safe_text("Overview of best predictions :"), ln=True)
     pdf.set_font("Helvetica", size=10)
     if pred_df.empty:
-        pdf.multi_cell(0, 5, safe_text("Aucune prédiction disponible."))
+        pdf.multi_cell(0, 5, safe_text("No prediction available."))
     else:
         pdf.multi_cell(0, 5, safe_text(pred_df.head().to_string(index=False)))
     pdf.ln(8)
 
-    # Section : Courbes d’apprentissage
+    # Section : Learning curves
     pdf.set_font("Helvetica", "B", 12)
     pdf.cell(0, 10, safe_text("Learning curves :"), ln=True)
 
@@ -366,7 +370,7 @@ def generate_pdf_report(train_df, pred_df, plots, output_pdf):
         pdf.cell(0, 5, safe_text(f"{plot.name}"), align="C")
 
     pdf.output(str(output_pdf))
-    print(f"\nRapport PDF généré : {output_pdf}")
+    print(f"\nPDF report generated : {output_pdf}")
 
 
 
@@ -393,48 +397,50 @@ def process_classification_results(base_dir="results/classification", output_pdf
         "LogisticRegressionClassifier"
     ]
 
-    print("Lecture des fichiers parquet...")
+    print("Reading the parquet files...")
     train_df = load_and_concat_parquets(base_dir, classifiers, "train_history.parquet")
     pred_df = load_and_concat_parquets(base_dir, classifiers, "best_preds.parquet")
 
-    # Sauvegarde des tables concaténées
+    # Saving of concatenated tables
     train_concat_path = base_dir / "all_train_history.parquet"
     pred_concat_path = base_dir / "all_best_preds.parquet"
 
-    # Sauvegarder seulement si les DataFrames ne sont pas vides
+    # Save only if the DataFrames are not empty
     if not train_df.empty:
-        #  Forcer un typage homogène avant écriture Parquet
+        #  Force a homogeneous typing before writing Parquet
+
         if "best" in train_df.columns:
-        # Convertir tout en texte, puis mapper vers bool
+        # Convert everything to text, then map to boolean
+
             train_df["best"] = (
                 train_df["best"]
-                .astype(str)  # tout en texte pour éviter les erreurs
+                .astype(str)  # all in text to avoid errors
                 .str.strip()
                 .str.lower()
                 .map({"true": True, "false": False, "1": True, "0": False, "nan": pd.NA})
                 .astype("boolean")
             )
         train_df.to_parquet(train_concat_path)
-        print(f"Table sauvegardée : {train_concat_path}")
+        print(f"Saved table : {train_concat_path}")
     else:
-        print("Aucune donnée d'entraînement à sauvegarder.")
+        print("No training data to save.")
 
     if not pred_df.empty:
         pred_df.to_parquet(pred_concat_path)
-        print(f"Table sauvegardée : {pred_concat_path}")
+        print(f"Saved table : {pred_concat_path}")
     else:
-        print("Aucune prédiction à sauvegarder.")
+        print("No prediction to save.")
 
-    # Génération des plots
-    print("\nGénération des courbes d'apprentissage...")
+    # Generation of plots
+    print("\nGeneration of learning curves...")
     plots = plot_learning_curves(train_df, output_dir)
-    
-    print("\nGénération des courbes ROC...")
+
+    print("\nGeneration of ROC curves...")
     roc_plots = plot_roc_curves(base_dir, output_dir)
     plots.extend(roc_plots)
-
     print(f"[{3*iteration}/6] PDF rendering...")
-    # Génération du PDF
+    
+    # Generation of the PDF
     generate_pdf_report(train_df, pred_df, plots, output_pdf)
 
 

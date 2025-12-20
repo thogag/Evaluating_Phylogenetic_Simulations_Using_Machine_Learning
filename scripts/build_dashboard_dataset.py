@@ -17,12 +17,10 @@ results/classification/run_2/dashboard_dataset.parquet
 """
 
 from __future__ import annotations
-
 import hashlib
 import json
 import re
 from pathlib import Path
-
 import polars as pl
 
 
@@ -56,6 +54,7 @@ def read_youden_threshold(run_number: int, log_path: Path) -> float | None:
     if run_number == 1:
         m = re.search(r"\[RUN 1\].*?optimal threshold = ([\d.]+)", content)
         if not m:
+
             # fallback older pattern
             m = re.search(r"optimal threshold = ([\d.]+)", content)
     else:
@@ -180,9 +179,9 @@ def main() -> None:
     thr1 = read_youden_threshold(1, log_path)
     thr2 = read_youden_threshold(2, log_path)
     if thr1 is None:
-        raise SystemExit("Could not read RUN 1 Youden threshold from logs.")
+        raise SystemExit("Could not read RUN1 Youden threshold from logs.")
     if thr2 is None:
-        raise SystemExit("Could not read RUN 2 Youden threshold from logs.")
+        raise SystemExit("Could not read RUN2 Youden threshold from logs.")
 
     best_clf_run1 = pick_best_classifier(run1_dir)
     best_clf_run2 = pick_best_classifier(run2_dir)

@@ -12,17 +12,17 @@ import subprocess
 
 def run_classification(realali, simali, output, config, tools, two_iterations=False, threshold=0.5, sim_config_2=None):
     """
-    Prépare le fichier de configuration JSON et lance le pipeline.
+    Prepare the JSON configuration file and start the pipeline.
 
     Args:
-        realali (str): Chemin vers les alignements réels.
-        simali (str): Chemin vers les alignements simulés.
-        output (str): Dossier de sortie pour les résultats.
-        config (str): Chemin vers le fichier de configuration template JSON.
-        tools (str): Dossier des outils nécessaires.
-        two_iterations (bool): Si True, active Run1 + Run2 automatiquement.
-        threshold (float): Seuil de décision pour flagger les simulations "réelles".
-        sim_config_2 (dict, optional): Configuration pour générer de nouvelles simulations entre run1 et run2.
+        realali (str): Path to real alignments.
+        simali (str): Path to simulated alignments.
+        output (str): Output folder for results.
+        config (str): Path to the JSON template configuration file.
+        tools (str): Folder of necessary tools.
+        two_iterations (bool): If True, enables Run1 + Run2 automatically.
+        threshold (float): Decision threshold for flagging 'real' simulations.
+        sim_config_2 (dict, optional): Configuration to generate new simulations between run1 and run2.
     """
     output = Path(output)
     real_ali = Path(realali)
@@ -31,7 +31,7 @@ def run_classification(realali, simali, output, config, tools, two_iterations=Fa
 
     output.mkdir(parents=True, exist_ok=True)
 
-    # Charger le template
+    # Load the template configuration
     template_path = Path(config)
     if not template_path.exists():
         raise FileNotFoundError(f"Classification config not found: {template_path}")
@@ -39,26 +39,27 @@ def run_classification(realali, simali, output, config, tools, two_iterations=Fa
     with open(template_path, "r") as f:
         data = json.load(f)
 
-    # Injecter les chemins réels dans le config
+    # Inject the real paths into the config
     data["out_path"] = str(output)
     data["real_path"] = str(real_ali)
     data["sim_path"] = str(sim_ali)
     
-    # Ajouter sim_config_2 si fourni (pour génération de nouvelles simulations entre run1 et run2)
+    # Add sim_config_2 if provided (for generating new simulations between run1 and run2)
     if sim_config_2 is not None:
         data["sim_config_2"] = sim_config_2
-        # Sauvegarder aussi dans run_1/store_1 pour référence future
+
+        # Also save in run_1/store_1 for future reference
         store_dir = output / "run_1" / "store_1"
         store_dir.mkdir(parents=True, exist_ok=True)
         with open(store_dir / "sim_config.json", "w") as f:
             json.dump(sim_config_2, f, indent=4)
 
-    # Sauvegarder le config.json final
+    # Save the final config.json
     final_config = output / "config.json"
     with open(final_config, "w") as f:
         json.dump(data, f, indent=4)
 
-    # Déterminer la commande
+    # Determine the ordered path to the pipeline script
     pipeline_script = tools / "src" / "classifiers" / "pipeline.py"
 
     if not pipeline_script.exists():
@@ -72,7 +73,7 @@ def run_classification(realali, simali, output, config, tools, two_iterations=Fa
         "--no-progress"
     ]
 
-    # Activer run1 + run2
+    # Enable run1 + run2 if specified
     if two_iterations:
         command.append("--two-iterations")
 

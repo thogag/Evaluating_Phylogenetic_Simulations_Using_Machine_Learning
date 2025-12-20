@@ -1,9 +1,9 @@
 """
 compute_tree.py
 ================
-Construit des arbres phylogénétiques à partir d’alignements simulés ou réels.  
-Utilise des outils externes (ex. FastTree) et sauvegarde les arbres au format Newick (.nw).  
-Peut traiter un répertoire complet ou un fichier unique.
+Constructs phylogenetic trees from simulated or real alignments.  
+Use external tools (e.g. FastTree) and save trees in Newick format (.nw).  
+Can process a whole directory or a single file.
 """
 
 from pathlib import Path
@@ -22,10 +22,10 @@ class ComputingTrees:
 
     def compute_tree(self, inputname, outputname):
         """
-        Calcule un arbre phylogénétique avec FastTree.
+        Compute a phylogenetic tree with FastTree.
         Args:
-            inputname (str): Nom du fichier d’entrée (alignement).
-            outputname (str): Nom du fichier de sortie (arbre Newick).
+            inputname (str): Input file name (alignment).
+            outputname (str): Output file name (Newick tree).
         Returns:
             None
         """
@@ -48,7 +48,7 @@ class ComputingTrees:
 
     def compute_all_trees(self):
         """
-        Calcule les arbres pour tous les fichiers de l’entrée.
+        Computes trees for all files in the input.
         Returns:
             None
         """
